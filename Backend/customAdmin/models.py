@@ -26,11 +26,20 @@ class CustomAdmin(models.Model):
 
 
 class SubscriptionPlan(models.Model):
+    MODULE_CHOICES = [
+        ("audio_to_audio", "Audio to Audio"),
+        ("audio_to_text", "Audio to Text"),
+        ("text_to_audio", "Text to Audio"),
+        ("text_to_text", "Text to Text"),
+    ]
+
     name = models.CharField(max_length=50)
     price = models.DecimalField(max_digits=8, decimal_places=2)
-    limits = models.JSONField(default=dict)  # e.g., {"text_to_text": 1000}
-    modules = models.JSONField(default=list) # e.g., ["text_to_text", "text_to_audio"]
+    limits = models.JSONField(default=dict)
     active = models.BooleanField(default=True)
+
+    def allowed_modules(self):
+        return [choice[0] for choice in self.MODULE_CHOICES]
 
     def __str__(self):
         return self.name
