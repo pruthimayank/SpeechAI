@@ -40,7 +40,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 
-    'authentication.middleware.AdminTokenAuthMiddleware',
+    'authentication.middleware.TokenAuthMiddleware',
 ]
 
 ROOT_URLCONF = "backend.urls"

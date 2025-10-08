@@ -4,7 +4,7 @@ from .models import CustomAdmin, SubscriptionPlan
 class AdminSerializer(serializers.ModelSerializer):
     class Meta:
         model = CustomAdmin
-        fields = ['id', 'username', 'email', 'is_admin']
+        fields = ['username', 'email', 'auth_token']
 
 class SubscriptionPlanSerializer(serializers.ModelSerializer):
     class Meta:
