@@ -1,11 +1,11 @@
 import os
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from .serializers import VerifyAdminTokenSerializer, VerifyClientTokenSerializer, AdminSerializer, ClientSerializer
 from customAdmin.models import CustomAdmin
 from customAdmin.serializers import AdminSerializer
 from customClient.models import CustomClient
 from customClient.serializers import ClientSerializer
+from .serializers import VerifyAdminTokenSerializer, VerifyClientTokenSerializer
 from backend.settings import SUPERADMIN_USERNAME, SUPERADMIN_PASSWORD, SUPERADMIN_EMAIL
 
 # ----- Admin token verify -----
@@ -48,7 +48,7 @@ class AdminLoginAPI(APIView):
                 )
 
         if not user:
-            return Response({'error': 'Invalid credentials'}, status=403)
+            return Response({'error': 'User does not exists'}, status=403)
 
         token = user.generate_token()
         admin_data = AdminSerializer(user).data if hasattr(user, 'id') else {'username': username}

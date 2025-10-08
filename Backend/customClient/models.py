@@ -1,5 +1,5 @@
 from django.db import models
-import secrets
+import secrets, time
 
 class CustomClient(models.Model):
     name = models.CharField(max_length=150)
