@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import AdminLoginAPI, ClientLoginAPI
+from .views import AdminLoginAPI, ClientLoginAPI, VerifyAdminTokenAPI, VerifyClientTokenAPI
 
 urlpatterns = [
     path('admin-login/', AdminLoginAPI.as_view(), name='admin-login'),

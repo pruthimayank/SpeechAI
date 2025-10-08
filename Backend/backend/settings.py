@@ -1,4 +1,11 @@
 from pathlib import Path
+import os
+from dotenv import load_dotenv
+load_dotenv()
+
+SUPERADMIN_USERNAME = os.getenv("SUPERADMIN_USERNAME")
+SUPERADMIN_PASSWORD = os.getenv("SUPERADMIN_PASSWORD")
+SUPERADMIN_EMAIL = os.getenv("SUPERADMIN_EMAIL")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
