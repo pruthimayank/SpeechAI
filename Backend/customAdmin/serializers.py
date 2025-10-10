@@ -1,11 +1,10 @@
 from rest_framework import serializers
-from .models import SubscriptionPlan
-from authentication.serializers import AdminLoginSerializer
+from .models import CustomAdmin, SubscriptionPlan
 
-class AdminSerializer(AdminLoginSerializer):
+class AdminSerializer(serializers.ModelSerializer):
     class Meta:
-        model = AdminLoginSerializer.Meta.model
-        fields = ['id', 'username', 'email', 'is_admin']
+        model = CustomAdmin
+        fields = ['username', 'email', 'auth_token']
 
 class SubscriptionPlanSerializer(serializers.ModelSerializer):
     class Meta:

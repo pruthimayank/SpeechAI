@@ -1,4 +1,12 @@
 from pathlib import Path
+import os
+from dotenv import load_dotenv
+load_dotenv()
+
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+SUPERADMIN_USERNAME = os.getenv("SUPERADMIN_USERNAME")
+SUPERADMIN_PASSWORD = os.getenv("SUPERADMIN_PASSWORD")
+SUPERADMIN_EMAIL = os.getenv("SUPERADMIN_EMAIL")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -21,7 +29,9 @@ INSTALLED_APPS = [
 
     "authentication",
     "customAdmin",
-    "customClient"
+    "customClient",
+
+    "modulesPrompt",
 ]
 
 MIDDLEWARE = [
@@ -33,7 +43,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 
-    'authentication.middleware.AdminTokenAuthMiddleware',
+    'authentication.middleware.TokenAuthMiddleware',
 ]
 
 ROOT_URLCONF = "backend.urls"

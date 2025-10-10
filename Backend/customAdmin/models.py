@@ -1,12 +1,10 @@
 from django.db import models
-import secrets
-import hashlib
+import secrets, hashlib, time
 
 class CustomAdmin(models.Model):
     username = models.CharField(max_length=150, unique=True)
     email = models.EmailField(unique=True)
     password = models.CharField(max_length=128)  # hashed password
-    is_admin = models.BooleanField(default=True)
     auth_token = models.CharField(max_length=64, unique=True, blank=True, null=True)
 
     def set_password(self, raw_password):
@@ -17,7 +15,9 @@ class CustomAdmin(models.Model):
         return self.password == hashlib.sha256(raw_password.encode()).hexdigest()
 
     def generate_token(self):
-        self.auth_token = secrets.token_hex(32)
+        timestamp = int(time.time())
+        token = f"{secrets.token_hex(16)}-{timestamp}"
+        self.auth_token = token
         self.save()
         return self.auth_token
 
@@ -33,13 +33,11 @@ class SubscriptionPlan(models.Model):
         ("text_to_text", "Text to Text"),
     ]
 
-    name = models.CharField(max_length=50)
+    name = models.CharField(max_length=50, unique=True)
     price = models.DecimalField(max_digits=8, decimal_places=2)
     limits = models.JSONField(default=dict)
+    modules = models.JSONField(default=list)
     active = models.BooleanField(default=True)
-
-    def allowed_modules(self):
-        return [choice[0] for choice in self.MODULE_CHOICES]
 
     def __str__(self):
         return self.name
