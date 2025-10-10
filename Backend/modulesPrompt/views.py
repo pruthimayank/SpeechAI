@@ -1,0 +1,112 @@
+import os
+import base64
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from groq import Groq
+
+# Initialize Groq client
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+client = Groq(api_key=GROQ_API_KEY)
+
+# Helper Functions
+
+# requests : 30/minute and 14.4K/day
+# tokens : 6K/minute and 500K/day
+def generate_text_to_text(prompt, system_role):
+    try: 
+        completion = client.chat.completions.create(
+            model="llama-3.1-8b-instant",
+            messages=[
+                {"role": "system", "content": system_role},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=1,
+            max_completion_tokens=128,
+            top_p=1,
+            stream=False
+        )
+        return completion.choices[0].message.content
+    except Exception as e:
+        raise Exception(f"Text generation failed: {str(e)}")
+
+# Requests : 10/minute and 100/day
+# Tokens : 1.2K/minute and 3.6K/day
+def generate_text_to_speech(prompt, voice):
+    try:
+        response = client.audio.speech.create(
+            model="playai-tts",
+            voice=voice,
+            input=prompt,
+            response_format="wav"
+        )
+
+        audio_bytes = response.read()
+        audio_base64 = base64.b64encode(audio_bytes).decode("utf-8")
+
+        return { "audio_base64": audio_base64 }
+
+    except Exception as e:
+        raise Exception(f"Speech generation failed: {str(e)}")
+
+
+# APIs
+
+# ----- TEXT TO TEXT -----
+class TextToTextAPI(APIView):
+    def post(self, request):
+        if not getattr(request, 'client', None):
+            return Response({'valid': False, 'error': 'Invalid or missing auth token'}, status=403)
+        prompt = request.data.get("prompt")
+        if not prompt:
+            return Response({"error": "Prompt is required"}, status=400)
+
+        # system message / personality
+        system_role = (
+            "You are an angry, nonchalant assistant,"
+            "who can use intense, frustrated, sarcastic, and humorous language."
+            "You can include safe curse-like expressions like 'fuck' or 'heck' or 'damn'."
+        )
+
+        try:
+            output = generate_text_response(prompt, system_role)
+            return Response({"response": output}, status=200)
+
+        except Exception as e:
+            return Response({"error": str(e)}, status=500)
+
+# ----- TEXT TO SPEECH -----
+class TextToSpeechAPI(APIView):
+    def post(self, request):
+        if not getattr(request, 'client', None):
+            return Response({'valid': False, 'error': 'Invalid or missing auth token'}, status=403)
+        prompt = request.data.get("prompt")
+        if not prompt:
+            return Response({"error": "Prompt is required"}, status=400)
+
+        try:
+            audio_data = generate_text_to_speech(prompt, "Thunder-PlayAI")
+            return Response({"audio": f"data:audio/wav;base64,{audio_data['audio_base64']}",}, status=200)
+        except Exception as e:
+            return Response({"error": str(e)}, status=500)
+
+# ----- SPEECH TO TEXT -----
+# class SpeechToTextAPI(APIView):
+#     def post(self, request):
+#         if not getattr(request, 'client', None):
+#             return Response({'valid': False, 'error': 'Invalid or missing auth token'}, status=403)
+            
+#         file = request.FILES.get("audio")
+#         if not file:
+#             return Response({"error": "Audio file is required"}, status=400)
+
+#         try:
+#             # Generate transcription using Groq client
+#             response = client.audio.transcriptions.create(
+#                 model="whisper-large-v3",
+#                 file=file
+#             )
+
+#             transcript = response.text
+#             return Response({"transcript": transcript}, status=200)
+#         except Exception as e:
+#             return Response({"error": str(e)}, status=500)

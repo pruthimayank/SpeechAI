@@ -3,6 +3,7 @@ import os
 from dotenv import load_dotenv
 load_dotenv()
 
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 SUPERADMIN_USERNAME = os.getenv("SUPERADMIN_USERNAME")
 SUPERADMIN_PASSWORD = os.getenv("SUPERADMIN_PASSWORD")
 SUPERADMIN_EMAIL = os.getenv("SUPERADMIN_EMAIL")
@@ -28,7 +29,9 @@ INSTALLED_APPS = [
 
     "authentication",
     "customAdmin",
-    "customClient"
+    "customClient",
+
+    "modulesPrompt",
 ]
 
 MIDDLEWARE = [
