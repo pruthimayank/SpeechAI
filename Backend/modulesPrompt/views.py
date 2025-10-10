@@ -131,7 +131,7 @@ class TextToGenSpeechAPI(APIView):
         try:
             generated_text = generate_text_to_text(prompt, system_role)
             audio_data = generate_text_to_speech(generated_text, "Thunder-PlayAI")
-            return Response({"audio": f"data:audio/wav;base64,{audio_data['audio_base64']}",}, status=200)
+            return Response({"audio": f"data:audio/wav;base64,{audio_data['audio_base64']}", "generated_text": generated_text}, status=200)
         except Exception as e:
             return Response({"error": str(e)}, status=500)
 
