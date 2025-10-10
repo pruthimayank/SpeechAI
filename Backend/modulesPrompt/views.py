@@ -12,7 +12,7 @@ client = Groq(api_key=GROQ_API_KEY)
 
 def get_client_from_header(request):
     if not getattr(request, 'client', None):
-        return Response({'valid': False, 'error': 'Invalid or missing auth token'}, status=403)
+        return None, Response({'valid': False, 'error': 'Invalid or missing auth token'}, status=403)
 
     api_key = request.headers.get("X-API-Key")
     if not api_key:
@@ -129,7 +129,7 @@ class TextToGenSpeechAPI(APIView):
         )
 
         try:
-            generated_text = generate_text_response(prompt, system_role)
+            generated_text = generate_text_to_text(prompt, system_role)
             audio_data = generate_text_to_speech(generated_text, "Thunder-PlayAI")
             return Response({"audio": f"data:audio/wav;base64,{audio_data['audio_base64']}",}, status=200)
         except Exception as e:
