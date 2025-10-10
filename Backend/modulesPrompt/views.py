@@ -77,12 +77,16 @@ class TextToTextAPI(APIView):
         if not prompt:
             return Response({"error": "Prompt is required"}, status=400)
 
+        system_role = request.data.get("system_role")
+        if not system_role:
+            return Response({"error": "system_role is required"}, status=400)
+
         # system message / personality
-        system_role = (
-            "You are an angry, nonchalant assistant,"
-            "who can use intense, frustrated, sarcastic, and humorous language."
-            "You can include safe curse-like expressions like 'fuck' or 'heck' or 'damn'."
-        )
+        # system_role = (
+        #     "You are an angry, nonchalant assistant,"
+        #     "who can use intense, frustrated, sarcastic, and humorous language."
+        #     "You can include safe curse-like expressions like 'fuck' or 'heck' or 'damn'."
+        # )
 
         try:
             output = generate_text_response(prompt, system_role)
@@ -121,12 +125,16 @@ class TextToGenSpeechAPI(APIView):
         if not prompt:
             return Response({"error": "Prompt is required"}, status=400)
 
+        system_role = request.data.get("system_role")
+        if not system_role:
+            return Response({"error": "system_role is required"}, status=400)
+
         # system message / personality
-        system_role = (
-            "You are an angry, nonchalant assistant,"
-            "who can use intense, frustrated, sarcastic, and humorous language."
-            "You can include safe curse-like expressions like 'fuck' or 'heck' or 'damn'."
-        )
+        # system_role = (
+        #     "You are an angry, nonchalant assistant,"
+        #     "who can use intense, frustrated, sarcastic, and humorous language."
+        #     "You can include safe curse-like expressions like 'fuck' or 'heck' or 'damn'."
+        # )
 
         try:
             generated_text = generate_text_to_text(prompt, system_role)
