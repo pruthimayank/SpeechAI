@@ -62,6 +62,16 @@ def generate_text_to_speech(prompt, voice):
     except Exception as e:
         raise Exception(f"Speech generation failed: {str(e)}")
 
+# Requests : 20/minute and 2K/day
+def generate_speech_to_text(file):
+    try:
+        response = client.audio.transcriptions.create(
+            model="whisper-large-v3",
+            file=file
+        )
+        return response.text
+    except Exception as e:
+        raise Exception(f"Transcription failed: {str(e)}")
 
 # APIs
 
@@ -85,7 +95,7 @@ class TextToTextAPI(APIView):
         # system_role = (
         #     "You are an angry, nonchalant assistant,"
         #     "who can use intense, frustrated, sarcastic, and humorous language."
-        #     "You can include safe curse-like expressions like 'fuck' or 'heck' or 'damn'."
+        #     "You can include curse-like expressions like 'fuck' or 'heck' or 'damn'."
         # )
 
         try:
@@ -133,7 +143,7 @@ class TextToGenSpeechAPI(APIView):
         # system_role = (
         #     "You are an angry, nonchalant assistant,"
         #     "who can use intense, frustrated, sarcastic, and humorous language."
-        #     "You can include safe curse-like expressions like 'fuck' or 'heck' or 'damn'."
+        #     "You can include curse-like expressions like 'fuck' or 'heck' or 'damn'."
         # )
 
         try:
@@ -144,23 +154,48 @@ class TextToGenSpeechAPI(APIView):
             return Response({"error": str(e)}, status=500)
 
 # ----- SPEECH TO TEXT -----
-# class SpeechToTextAPI(APIView):
-#     def post(self, request):
-#         if not getattr(request, 'client', None):
-#             return Response({'valid': False, 'error': 'Invalid or missing auth token'}, status=403)
+class SpeechToTextAPI(APIView):
+    def post(self, request):
+        client, error = get_client_from_header(request)
+        if error:
+            return error
+        request.client = client
+
+        file = request.FILES.get("audio")
+        if not file:
+            return Response({"error": "audio file is required"}, status=400)
+
+        try:
+            transcript = generate_speech_to_text(file)
+            return Response({"transcript": transcript}, status=200)
+        except Exception as e:
+            return Response({"error": str(e)}, status=500)
             
-#         file = request.FILES.get("audio")
-#         if not file:
-#             return Response({"error": "Audio file is required"}, status=400)
+# ----- SPEECH TO GEN TEXT -----
+class SpeechToGenTextAPI(APIView):
+    def post(self, request):
+        client, error = get_client_from_header(request)
+        if error:
+            return error
+        request.client = client
 
-#         try:
-#             # Generate transcription using Groq client
-#             response = client.audio.transcriptions.create(
-#                 model="whisper-large-v3",
-#                 file=file
-#             )
+        file = request.FILES.get("audio")
+        if not file:
+            return Response({"error": "audio file is required"}, status=400)
 
-#             transcript = response.text
-#             return Response({"transcript": transcript}, status=200)
-#         except Exception as e:
-#             return Response({"error": str(e)}, status=500)
+        system_role = request.data.get("system_role")
+        if not system_role:
+            return Response({"error": "system_role is required"}, status=400)
+
+        # system_role = (
+        #     "You are an angry, nonchalant assistant,"
+        #     "who can use intense, frustrated, sarcastic, and humorous language."
+        #     "You can include curse-like expressions like 'fuck' or 'heck' or 'damn'."
+        # )
+
+        try:
+            transcript = generate_speech_to_text(file)
+            response = generate_text_to_text(prompt, system_role)
+            return Response({"response": response}, status=200)
+        except Exception as e:
+            return Response({"error": str(e)}, status=500)
