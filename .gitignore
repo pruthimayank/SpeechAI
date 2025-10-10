@@ -15,7 +15,7 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
+/lib/
 lib64/
 parts/
 sdist/
@@ -206,3 +206,34 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Next.js / Frontend
+Frontend/node_modules/
+Frontend/.next/
+Frontend/out/
+Frontend/build/
+Frontend/.DS_Store
+Frontend/npm-debug.log*
+Frontend/yarn-debug.log*
+Frontend/yarn-error.log*
+Frontend/.env*.local
+Frontend/.vercel
+Frontend/*.tsbuildinfo
+Frontend/next-env.d.ts
+
+# Next.js / Admin Panel
+admin-panel/node_modules/
+admin-panel/.next/
+admin-panel/out/
+admin-panel/build/
+admin-panel/.DS_Store
+admin-panel/npm-debug.log*
+admin-panel/yarn-debug.log*
+admin-panel/yarn-error.log*
+admin-panel/.env*.local
+admin-panel/.vercel
+admin-panel/*.tsbuildinfo
+admin-panel/next-env.d.ts
+
+# Documentation (generated files)
+*.md
