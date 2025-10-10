@@ -10,6 +10,20 @@ client = Groq(api_key=GROQ_API_KEY)
 
 # Helper Functions
 
+def get_client_from_header(request):
+    if not getattr(request, 'client', None):
+        return Response({'valid': False, 'error': 'Invalid or missing auth token'}, status=403)
+
+    api_key = request.headers.get("X-API-Key")
+    if not api_key:
+        return None, Response({'valid': False, 'error': 'Missing X-API-Key'}, status=403)
+
+    try:
+        client = CustomClient.objects.get(api_key=api_key)
+        return client, None
+    except CustomClient.DoesNotExist:
+        return None, Response({'valid': False, 'error': 'Invalid X-API-Key'}, status=403)
+
 # requests : 30/minute and 14.4K/day
 # tokens : 6K/minute and 500K/day
 def generate_text_to_text(prompt, system_role):
@@ -54,8 +68,11 @@ def generate_text_to_speech(prompt, voice):
 # ----- TEXT TO TEXT -----
 class TextToTextAPI(APIView):
     def post(self, request):
-        if not getattr(request, 'client', None):
-            return Response({'valid': False, 'error': 'Invalid or missing auth token'}, status=403)
+        client, error = get_client_from_header(request)
+        if error:
+            return error
+        request.client = client
+
         prompt = request.data.get("prompt")
         if not prompt:
             return Response({"error": "Prompt is required"}, status=400)
@@ -77,14 +94,43 @@ class TextToTextAPI(APIView):
 # ----- TEXT TO SPEECH -----
 class TextToSpeechAPI(APIView):
     def post(self, request):
-        if not getattr(request, 'client', None):
-            return Response({'valid': False, 'error': 'Invalid or missing auth token'}, status=403)
+        client, error = get_client_from_header(request)
+        if error:
+            return error
+        request.client = client
+        
         prompt = request.data.get("prompt")
         if not prompt:
             return Response({"error": "Prompt is required"}, status=400)
 
         try:
             audio_data = generate_text_to_speech(prompt, "Thunder-PlayAI")
+            return Response({"audio": f"data:audio/wav;base64,{audio_data['audio_base64']}",}, status=200)
+        except Exception as e:
+            return Response({"error": str(e)}, status=500)
+
+# ----- TEXT TO GEN SPEECH -----
+class TextToGenSpeechAPI(APIView):
+    def post(self, request):
+        client, error = get_client_from_header(request)
+        if error:
+            return error
+        request.client = client
+        
+        prompt = request.data.get("prompt")
+        if not prompt:
+            return Response({"error": "Prompt is required"}, status=400)
+
+        # system message / personality
+        system_role = (
+            "You are an angry, nonchalant assistant,"
+            "who can use intense, frustrated, sarcastic, and humorous language."
+            "You can include safe curse-like expressions like 'fuck' or 'heck' or 'damn'."
+        )
+
+        try:
+            generated_text = generate_text_response(prompt, system_role)
+            audio_data = generate_text_to_speech(generated_text, "Thunder-PlayAI")
             return Response({"audio": f"data:audio/wav;base64,{audio_data['audio_base64']}",}, status=200)
         except Exception as e:
             return Response({"error": str(e)}, status=500)
