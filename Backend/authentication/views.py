@@ -12,6 +12,7 @@ from backend.settings import SUPERADMIN_USERNAME, SUPERADMIN_PASSWORD, SUPERADMI
 class VerifyAdminTokenAPI(APIView):
     def get(self, request):
         admin = getattr(request, 'admin', None)
+        print(admin)
         if not admin:
             return Response({'valid': False, 'error': 'Invalid or missing auth token'}, status=403)
 

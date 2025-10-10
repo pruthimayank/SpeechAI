@@ -5,7 +5,7 @@ from customClient.models import CustomClient
 class VerifyAdminTokenSerializer(serializers.ModelSerializer):
     class Meta:
         model = CustomAdmin
-        fields = ['username', 'email', 'is_admin']
+        fields = ['username', 'email']
 
 class VerifyClientTokenSerializer(serializers.ModelSerializer):
     class Meta:
