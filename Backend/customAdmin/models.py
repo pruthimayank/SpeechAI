@@ -26,13 +26,6 @@ class CustomAdmin(models.Model):
 
 
 class SubscriptionPlan(models.Model):
-    MODULE_CHOICES = [
-        ("audio_to_audio", "Audio to Audio"),
-        ("audio_to_text", "Audio to Text"),
-        ("text_to_audio", "Text to Audio"),
-        ("text_to_text", "Text to Text"),
-    ]
-
     name = models.CharField(max_length=50, unique=True)
     price = models.DecimalField(max_digits=8, decimal_places=2)
     limits = models.JSONField(default=dict)

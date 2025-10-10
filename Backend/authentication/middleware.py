@@ -6,9 +6,6 @@ from datetime import datetime, timedelta
 TOKEN_EXPIRY_HOURS = 2  # token expires in 2 hours
 
 class TokenAuthMiddleware:
-    """
-    Middleware to authenticate admin and client requests via Bearer token in the Authorization header.
-    """
     def __init__(self, get_response):
         self.get_response = get_response
 
@@ -43,10 +40,6 @@ class TokenAuthMiddleware:
         return self.get_response(request)
 
     def _is_token_expired(self, token: str) -> bool:
-        """
-        Check token expiration based on timestamp suffix.
-        Expected format: <randomstring>-<timestamp>
-        """
         try:
             if "-" in token:
                 _, token_time = token.rsplit("-", 1)

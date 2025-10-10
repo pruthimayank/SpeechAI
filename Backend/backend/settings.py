@@ -31,7 +31,7 @@ INSTALLED_APPS = [
     "customAdmin",
     "customClient",
 
-    "modulesPrompt",
+    "modules",
 ]
 
 MIDDLEWARE = [

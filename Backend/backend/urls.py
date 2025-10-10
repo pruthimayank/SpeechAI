@@ -8,5 +8,5 @@ urlpatterns = [
     path('api/admin/', include('customAdmin.urls')),
     path('api/client/', include('customClient.urls')),
 
-    path('api/modules-prompt/', include('modulesPrompt.urls'))
+    path('api/modules/', include('modules.urls'))
 ]
