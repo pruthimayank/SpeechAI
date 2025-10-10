@@ -99,7 +99,7 @@ class TextToTextAPI(APIView):
         # )
 
         try:
-            output = generate_text_response(prompt, system_role)
+            output = generate_text_to_text(prompt, system_role)
             return Response({"response": output}, status=200)
 
         except Exception as e:
@@ -126,25 +126,25 @@ class TextToSpeechAPI(APIView):
 # ----- TEXT TO GEN SPEECH -----
 class TextToGenSpeechAPI(APIView):
     def post(self, request):
-        client, error = get_client_from_header(request)
-        if error:
-            return error
-        request.client = client
+        # client, error = get_client_from_header(request)
+        # if error:
+        #     return error
+        # request.client = client
         
         prompt = request.data.get("prompt")
         if not prompt:
             return Response({"error": "Prompt is required"}, status=400)
 
-        system_role = request.data.get("system_role")
-        if not system_role:
-            return Response({"error": "system_role is required"}, status=400)
+        # system_role = request.data.get("system_role")
+        # if not system_role:
+        #     return Response({"error": "system_role is required"}, status=400)
 
         # system message / personality
-        # system_role = (
-        #     "You are an angry, nonchalant assistant,"
-        #     "who can use intense, frustrated, sarcastic, and humorous language."
-        #     "You can include curse-like expressions like 'fuck' or 'heck' or 'damn'."
-        # )
+        system_role = (
+            "You are an angry, nonchalant assistant,"
+            "who can use intense, frustrated, sarcastic, and humorous language."
+            "You can include curse-like expressions like 'fuck' or 'heck' or 'damn'."
+        )
 
         try:
             generated_text = generate_text_to_text(prompt, system_role)
