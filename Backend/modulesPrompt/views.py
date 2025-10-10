@@ -1,5 +1,4 @@
-import os
-import base64
+import io, os, base64
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from groq import Groq
@@ -65,9 +64,10 @@ def generate_text_to_speech(prompt, voice):
 # Requests : 20/minute and 2K/day
 def generate_speech_to_text(file):
     try:
+        file_content = file.read()
         response = client.audio.transcriptions.create(
             model="whisper-large-v3",
-            file=file
+            file=("audio.wav", io.BytesIO(file_content))
         )
         return response.text
     except Exception as e:
@@ -160,7 +160,7 @@ class SpeechToTextAPI(APIView):
         if error:
             return error
         request.client = client
-
+        
         file = request.FILES.get("audio")
         if not file:
             return Response({"error": "audio file is required"}, status=400)
