@@ -6,63 +6,59 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Users, Search, Plus, Edit, Trash2, Eye } from "lucide-react";
+import { Users, Search, Plus, Edit, Trash2, Eye, Loader2 } from "lucide-react";
+import { useAdminAuth } from "@/hooks/useAdminAuth";
+import { getAllClients, type Client } from "@/lib/clientsApi";
 
 export default function ClientsPage() {
-  const [admin, setAdmin] = useState<any>(null);
+  const { admin, loading: authLoading } = useAdminAuth(true);
+  const [clients, setClients] = useState<Client[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    const adminData = localStorage.getItem("adminUser");
-    if (adminData) {
-      setAdmin(JSON.parse(adminData));
+    async function fetchClients() {
+      try {
+        setLoading(true);
+        const data = await getAllClients();
+        setClients(data);
+      } catch (err: any) {
+        setError(err.message || "Failed to fetch clients");
+        console.error("Error fetching clients:", err);
+      } finally {
+        setLoading(false);
+      }
     }
-  }, []);
 
-  const clients = [
-    {
-      id: "1",
-      name: "John Doe",
-      email: "john@example.com",
-      plan: "Pro",
-      status: "active",
-      apiCalls: 8542,
-      joined: "Jan 15, 2025",
-    },
-    {
-      id: "2",
-      name: "Jane Smith",
-      email: "jane@example.com",
-      plan: "Free",
-      status: "active",
-      apiCalls: 456,
-      joined: "Jan 12, 2025",
-    },
-    {
-      id: "3",
-      name: "Acme Corp",
-      email: "acme@example.com",
-      plan: "Business",
-      status: "active",
-      apiCalls: 125000,
-      joined: "Dec 20, 2024",
-    },
-    {
-      id: "4",
-      name: "Tech Solutions",
-      email: "tech@example.com",
-      plan: "Pro",
-      status: "suspended",
-      apiCalls: 0,
-      joined: "Nov 5, 2024",
-    },
-  ];
+    if (!authLoading && admin) {
+      fetchClients();
+    }
+  }, [authLoading, admin]);
+
+  if (authLoading || loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
+          <p className="text-muted-foreground">Loading clients...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Filter clients based on search query
+  const filteredClients = clients.filter(
+    (client) =>
+      client.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      client.email.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   const stats = [
-    { title: "Total Clients", value: "1,234" },
-    { title: "Active", value: "1,156" },
-    { title: "New This Month", value: "87" },
-    { title: "Suspended", value: "12" },
+    { title: "Total Clients", value: clients.length.toString() },
+    { title: "Active", value: clients.filter((c) => c.is_active !== false).length.toString() },
+    { title: "With Plans", value: clients.filter((c) => c.subscription_plan).length.toString() },
+    { title: "Without Plans", value: clients.filter((c) => !c.subscription_plan).length.toString() },
   ];
 
   return (
@@ -81,6 +77,15 @@ export default function ClientsPage() {
             Add Client
           </Button>
         </div>
+
+        {/* Error Message */}
+        {error && (
+          <Card className="border-red-500 bg-red-50 dark:bg-red-950">
+            <CardContent className="pt-6">
+              <p className="text-red-600 dark:text-red-400">{error}</p>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Stats */}
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -111,50 +116,79 @@ export default function ClientsPage() {
         {/* Clients Table */}
         <Card>
           <CardHeader>
-            <CardTitle>All Clients</CardTitle>
+            <CardTitle>All Clients ({filteredClients.length})</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-3">
-              {clients.map((client) => (
-                <div
-                  key={client.id}
-                  className="flex items-center justify-between p-4 border rounded-lg hover:bg-accent/50 transition-colors"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white font-semibold">
-                      {client.name.charAt(0)}
-                    </div>
-                    <div>
-                      <p className="font-semibold">{client.name}</p>
-                      <p className="text-sm text-muted-foreground">{client.email}</p>
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-center gap-4">
-                    <div className="text-right">
-                      <Badge variant="outline">{client.plan}</Badge>
-                      <p className="text-xs text-muted-foreground mt-1">{client.apiCalls.toLocaleString()} calls</p>
+            {filteredClients.length === 0 ? (
+              <div className="text-center py-8">
+                <p className="text-muted-foreground">
+                  {searchQuery ? "No clients found matching your search." : "No clients yet. Add your first client to get started."}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredClients.map((client) => (
+                  <div
+                    key={client.id}
+                    className="flex items-center justify-between p-4 border rounded-lg hover:bg-accent/50 transition-colors"
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white font-semibold">
+                        {client.name.charAt(0).toUpperCase()}
+                      </div>
+                      <div>
+                        <p className="font-semibold">{client.name}</p>
+                        <p className="text-sm text-muted-foreground">{client.email}</p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Username: {client.username}
+                        </p>
+                      </div>
                     </div>
                     
-                    <Badge variant={client.status === "active" ? "default" : "destructive"}>
-                      {client.status}
-                    </Badge>
-                    
-                    <div className="flex gap-1">
-                      <Button variant="ghost" size="sm">
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm">
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm" className="text-red-600">
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                    <div className="flex items-center gap-4">
+                      <div className="text-right">
+                        {client.subscription_plan ? (
+                          <>
+                            <Badge variant="outline">{client.subscription_plan.name}</Badge>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              ${client.subscription_plan.price}/month
+                            </p>
+                          </>
+                        ) : (
+                          <Badge variant="secondary">No Plan</Badge>
+                        )}
+                      </div>
+                      
+                      <div className="text-right">
+                        {client.api_key && (
+                          <div className="max-w-[150px]">
+                            <p className="text-xs text-muted-foreground truncate">
+                              API Key: {client.api_key.substring(0, 12)}...
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                      
+                      <Badge variant={client.is_active !== false ? "default" : "destructive"}>
+                        {client.is_active !== false ? "Active" : "Inactive"}
+                      </Badge>
+                      
+                      <div className="flex gap-1">
+                        <Button variant="ghost" size="sm">
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="sm">
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="sm" className="text-red-600">
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

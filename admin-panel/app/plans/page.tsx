@@ -5,82 +5,74 @@ import { AdminLayout } from "@/components/layout/AdminLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CreditCard, Plus, Edit, Check } from "lucide-react";
+import { CreditCard, Plus, Edit, Check, Loader2 } from "lucide-react";
+import { useAdminAuth } from "@/hooks/useAdminAuth";
+import { getAllPlans, type SubscriptionPlan } from "@/lib/plansApi";
 
 export default function PlansPage() {
-  const [admin, setAdmin] = useState<any>(null);
+  const { admin, loading: authLoading } = useAdminAuth(true);
+  const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    const adminData = localStorage.getItem("adminUser");
-    if (adminData) {
-      setAdmin(JSON.parse(adminData));
+    async function fetchPlans() {
+      try {
+        setLoading(true);
+        const data = await getAllPlans();
+        setPlans(data);
+      } catch (err: any) {
+        setError(err.message || "Failed to fetch plans");
+        console.error("Error fetching plans:", err);
+      } finally {
+        setLoading(false);
+      }
     }
-  }, []);
 
-  const plans = [
-    {
-      id: "1",
-      name: "Free",
-      price: 0,
-      clients: 456,
-      features: [
-        "500 requests/month",
-        "60 minutes audio",
-        "2-3 basic voices",
-        "Community support",
-      ],
-      color: "from-gray-400 to-gray-500",
-    },
-    {
-      id: "2",
-      name: "Pro",
-      price: 49,
-      clients: 678,
-      popular: true,
-      features: [
-        "10,000 requests/month",
-        "600 minutes audio",
-        "20+ premium voices",
-        "Priority support",
-        "Voice cloning",
-      ],
-      color: "from-primary to-secondary",
-    },
-    {
-      id: "3",
-      name: "Business",
-      price: 199,
-      clients: 89,
-      features: [
-        "50,000 requests/month",
-        "Unlimited audio",
-        "All premium features",
-        "Phone services",
-        "Dedicated support",
-      ],
-      color: "from-purple-500 to-pink-500",
-    },
-    {
-      id: "4",
-      name: "Enterprise",
-      price: "Custom",
-      clients: 11,
-      features: [
-        "Unlimited requests",
-        "Custom voice development",
-        "99.9% SLA",
-        "White-label",
-        "Dedicated account manager",
-      ],
-      color: "from-orange-500 to-red-500",
-    },
-  ];
+    if (!authLoading && admin) {
+      fetchPlans();
+    }
+  }, [authLoading, admin]);
+
+  if (authLoading || loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
+          <p className="text-muted-foreground">Loading plans...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Map modules to features for display
+  const getModuleFeatures = (modules: string[]) => {
+    const moduleMap: Record<string, string> = {
+      audio_to_audio: "Audio to Audio",
+      audio_to_text: "Audio to Text (Speech-to-Text)",
+      text_to_audio: "Text to Audio (Text-to-Speech)",
+      text_to_text: "Text to Text (LLM)",
+    };
+    return modules.map((m) => moduleMap[m] || m);
+  };
+
+  const getPlanColor = (index: number) => {
+    const colors = [
+      "from-gray-400 to-gray-500",
+      "from-primary to-secondary",
+      "from-purple-500 to-pink-500",
+      "from-orange-500 to-red-500",
+      "from-green-500 to-teal-500",
+      "from-blue-500 to-cyan-500",
+    ];
+    return colors[index % colors.length];
+  };
 
   const stats = [
-    { title: "Total Plans", value: "4" },
-    { title: "Total Subscriptions", value: "1,234" },
-    { title: "MRR", value: "$12.3K" },
-    { title: "ARR", value: "$148K" },
+    { title: "Total Plans", value: plans.length.toString() },
+    { title: "Active Plans", value: plans.filter((p) => p.active).length.toString() },
+    { title: "Inactive Plans", value: plans.filter((p) => !p.active).length.toString() },
+    { title: "Total Revenue", value: `$${plans.reduce((sum, p) => sum + Number(p.price), 0).toFixed(2)}` },
   ];
 
   return (
@@ -100,6 +92,15 @@ export default function PlansPage() {
           </Button>
         </div>
 
+        {/* Error Message */}
+        {error && (
+          <Card className="border-red-500 bg-red-50 dark:bg-red-950">
+            <CardContent className="pt-6">
+              <p className="text-red-600 dark:text-red-400">{error}</p>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Stats */}
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {stats.map((stat) => (
@@ -116,48 +117,82 @@ export default function PlansPage() {
         </div>
 
         {/* Plans Grid */}
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-          {plans.map((plan) => (
-            <Card key={plan.id} className="relative">
-              {plan.popular && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                  <Badge className="bg-gradient-to-r from-primary to-secondary">
-                    Most Popular
-                  </Badge>
-                </div>
-              )}
-              <CardHeader>
-                <div className={`h-12 w-12 rounded-xl bg-gradient-to-br ${plan.color} flex items-center justify-center text-white mb-3`}>
-                  <CreditCard className="h-6 w-6" />
-                </div>
-                <CardTitle className="text-2xl">{plan.name}</CardTitle>
-                <div className="text-3xl font-bold mt-2">
-                  {typeof plan.price === "number" ? `$${plan.price}` : plan.price}
-                  {typeof plan.price === "number" && (
-                    <span className="text-sm text-muted-foreground">/month</span>
+        {plans.length === 0 ? (
+          <Card>
+            <CardContent className="pt-6 text-center">
+              <p className="text-muted-foreground">No plans found. Create your first plan to get started.</p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+            {plans.map((plan, index) => {
+              const features = getModuleFeatures(plan.modules || []);
+              const limitFeatures = Object.entries(plan.limits || {}).map(
+                ([key, value]) => `${key}: ${value}`
+              );
+              
+              return (
+                <Card key={plan.id} className="relative">
+                  {!plan.active && (
+                    <div className="absolute top-2 right-2">
+                      <Badge variant="destructive">Inactive</Badge>
+                    </div>
                   )}
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  {plan.clients} clients
-                </p>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-2 mb-4">
-                  {plan.features.map((feature, idx) => (
-                    <li key={idx} className="flex items-start gap-2 text-sm">
-                      <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                      <span>{feature}</span>
-                    </li>
-                  ))}
-                </ul>
-                <Button variant="outline" className="w-full gap-2">
-                  <Edit className="h-4 w-4" />
-                  Edit Plan
-                </Button>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                  <CardHeader>
+                    <div className={`h-12 w-12 rounded-xl bg-gradient-to-br ${getPlanColor(index)} flex items-center justify-center text-white mb-3`}>
+                      <CreditCard className="h-6 w-6" />
+                    </div>
+                    <CardTitle className="text-2xl">{plan.name}</CardTitle>
+                    <div className="text-3xl font-bold mt-2">
+                      ${plan.price}
+                      <span className="text-sm text-muted-foreground">/month</span>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-3 mb-4">
+                      {/* Modules */}
+                      {features.length > 0 && (
+                        <div>
+                          <p className="text-xs font-semibold text-muted-foreground mb-1">
+                            MODULES
+                          </p>
+                          <ul className="space-y-1">
+                            {features.map((feature, idx) => (
+                              <li key={idx} className="flex items-start gap-2 text-sm">
+                                <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                                <span>{feature}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      
+                      {/* Limits */}
+                      {limitFeatures.length > 0 && (
+                        <div>
+                          <p className="text-xs font-semibold text-muted-foreground mb-1">
+                            LIMITS
+                          </p>
+                          <ul className="space-y-1">
+                            {limitFeatures.map((limit, idx) => (
+                              <li key={idx} className="text-xs text-muted-foreground">
+                                • {limit}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                    <Button variant="outline" className="w-full gap-2">
+                      <Edit className="h-4 w-4" />
+                      Edit Plan
+                    </Button>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
       </div>
     </AdminLayout>
   );

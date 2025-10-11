@@ -25,9 +25,9 @@ interface NavbarProps {
 export function Navbar({ admin }: NavbarProps) {
   const router = useRouter();
 
-  const handleLogout = () => {
-    localStorage.removeItem("adminToken");
-    localStorage.removeItem("adminUser");
+  const handleLogout = async () => {
+    const { clearAdminSession } = await import("@/lib/adminAuth");
+    clearAdminSession();
     router.push("/login");
   };
 

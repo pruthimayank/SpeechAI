@@ -21,27 +21,25 @@ export default function LoginPage() {
     setError("");
     setLoading(true);
 
-    // For demo purposes - bypass backend and login with any credentials
-    if (email && password) {
-      // Mock successful login
-      const mockToken = "demo_admin_token_" + Date.now();
-      const mockUser = {
-        name: email.split("@")[0].charAt(0).toUpperCase() + email.split("@")[0].slice(1),
-        email: email,
-        role: "admin",
-      };
+    try {
+      // Call real backend API
+      const { adminLogin, storeAdminSession } = await import("@/lib/adminAuth");
+      const response = await adminLogin(email, password);
 
-      localStorage.setItem("adminToken", mockToken);
-      localStorage.setItem("adminUser", JSON.stringify(mockUser));
+      // Store token and user data
+      storeAdminSession(response.token, {
+        name: response.admin.username,
+        email: response.admin.email,
+      });
 
+      // Redirect to dashboard
       setTimeout(() => {
         router.push("/dashboard");
       }, 500);
-      return;
+    } catch (error: any) {
+      setError(error.message || "Login failed. Please check your credentials.");
+      setLoading(false);
     }
-
-    setError("Please enter both email and password");
-    setLoading(false);
   };
 
   return (

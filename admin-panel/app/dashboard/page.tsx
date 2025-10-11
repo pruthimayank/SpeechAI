@@ -1,20 +1,24 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Users, DollarSign, Activity, TrendingUp, AlertCircle } from "lucide-react";
+import { useAdminAuth } from "@/hooks/useAdminAuth";
 
 export default function DashboardPage() {
-  const [admin, setAdmin] = useState<any>(null);
+  const { admin, loading } = useAdminAuth(true);
 
-  useEffect(() => {
-    const adminData = localStorage.getItem("adminUser");
-    if (adminData) {
-      setAdmin(JSON.parse(adminData));
-    }
-  }, []);
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="h-12 w-12 animate-spin rounded-full border-4 border-primary border-t-transparent mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   const stats = [
     {
