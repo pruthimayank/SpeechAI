@@ -137,8 +137,17 @@ export async function deleteClient(id: number): Promise<void> {
   });
 
   if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || "Failed to delete client");
+    // Only try to parse JSON if there's content
+    const errorText = await response.text();
+    let errorMessage = "Failed to delete client";
+    try {
+      const error = JSON.parse(errorText);
+      errorMessage = error.error || errorMessage;
+    } catch {
+      // If not JSON, use the text or default message
+      errorMessage = errorText || errorMessage;
+    }
+    throw new Error(errorMessage);
   }
 }
 

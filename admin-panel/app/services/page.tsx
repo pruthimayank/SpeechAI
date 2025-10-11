@@ -51,7 +51,7 @@ export default function ServicesPage() {
     <AdminLayout admin={admin}>
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-bold">🎤 Services Status</h1>
+          <h1 className="text-3xl font-bold">Services Status</h1>
           <p className="text-muted-foreground mt-1">
             Monitor health and performance of all services
           </p>

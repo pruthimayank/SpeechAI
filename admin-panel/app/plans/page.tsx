@@ -2,37 +2,196 @@
 
 import { useState, useEffect } from "react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CreditCard, Plus, Edit, Check, Loader2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { CreditCard, Plus, Edit, Check, Loader2, Trash2 } from "lucide-react";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
-import { getAllPlans, type SubscriptionPlan } from "@/lib/plansApi";
+import { 
+  getAllPlans, 
+  createPlan, 
+  updatePlan, 
+  deletePlan,
+  type SubscriptionPlan,
+  type CreatePlanRequest 
+} from "@/lib/plansApi";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 export default function PlansPage() {
   const { admin, loading: authLoading } = useAdminAuth(true);
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  
+  // Modal states
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  
+  // Form states
+  const [formData, setFormData] = useState({
+    name: "",
+    price: "",
+    limits: {
+      requests_per_day: "",
+      audio_minutes: "",
+    },
+    modules: [] as string[],
+    active: true,
+  });
+
+  const availableModules = [
+    { value: "text_to_text", label: "Text to Text" },
+    { value: "audio_to_text", label: "Audio to Text (Speech-to-Text)" },
+    { value: "text_to_audio", label: "Text to Audio (Text-to-Speech)" },
+    { value: "audio_to_audio", label: "Audio to Audio" },
+  ];
 
   useEffect(() => {
-    async function fetchPlans() {
-      try {
-        setLoading(true);
-        const data = await getAllPlans();
-        setPlans(data);
-      } catch (err: any) {
-        setError(err.message || "Failed to fetch plans");
-        console.error("Error fetching plans:", err);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    if (!authLoading && admin) {
-      fetchPlans();
-    }
+    fetchPlans();
   }, [authLoading, admin]);
+
+  async function fetchPlans() {
+    if (authLoading || !admin) return;
+    
+    try {
+      setLoading(true);
+      const data = await getAllPlans();
+      setPlans(data);
+    } catch (err: any) {
+      setError(err.message || "Failed to fetch plans");
+      console.error("Error fetching plans:", err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const handleAddPlan = async () => {
+    try {
+      setSubmitting(true);
+      const planData: CreatePlanRequest = {
+        name: formData.name,
+        price: parseFloat(formData.price),
+        limits: {
+          requests_per_day: parseInt(formData.limits.requests_per_day) || 0,
+          audio_minutes: parseInt(formData.limits.audio_minutes) || 0,
+        },
+        modules: formData.modules,
+        active: formData.active,
+      };
+      
+      await createPlan(planData);
+      await fetchPlans();
+      setShowAddModal(false);
+      resetForm();
+    } catch (err: any) {
+      alert(err.message || "Failed to create plan");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleUpdatePlan = async () => {
+    if (!selectedPlan?.id) return;
+    
+    try {
+      setSubmitting(true);
+      const planData: Partial<CreatePlanRequest> = {
+        name: formData.name,
+        price: parseFloat(formData.price),
+        limits: {
+          requests_per_day: parseInt(formData.limits.requests_per_day) || 0,
+          audio_minutes: parseInt(formData.limits.audio_minutes) || 0,
+        },
+        modules: formData.modules,
+        active: formData.active,
+      };
+      
+      await updatePlan(selectedPlan.id, planData);
+      await fetchPlans();
+      setShowEditModal(false);
+      resetForm();
+    } catch (err: any) {
+      alert(err.message || "Failed to update plan");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeletePlan = async () => {
+    if (!selectedPlan?.id) return;
+    
+    try {
+      setSubmitting(true);
+      await deletePlan(selectedPlan.id);
+      await fetchPlans();
+      setShowDeleteModal(false);
+      setSelectedPlan(null);
+    } catch (err: any) {
+      alert(err.message || "Failed to delete plan");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const resetForm = () => {
+    setFormData({
+      name: "",
+      price: "",
+      limits: {
+        requests_per_day: "",
+        audio_minutes: "",
+      },
+      modules: [],
+      active: true,
+    });
+    setSelectedPlan(null);
+  };
+
+  const openAddModal = () => {
+    resetForm();
+    setShowAddModal(true);
+  };
+
+  const openEditModal = (plan: SubscriptionPlan) => {
+    setSelectedPlan(plan);
+    setFormData({
+      name: plan.name,
+      price: plan.price.toString(),
+      limits: {
+        requests_per_day: plan.limits?.requests_per_day?.toString() || "",
+        audio_minutes: plan.limits?.audio_minutes?.toString() || "",
+      },
+      modules: plan.modules || [],
+      active: plan.active,
+    });
+    setShowEditModal(true);
+  };
+
+  const openDeleteModal = (plan: SubscriptionPlan) => {
+    setSelectedPlan(plan);
+    setShowDeleteModal(true);
+  };
+
+  const toggleModule = (module: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      modules: prev.modules.includes(module)
+        ? prev.modules.filter((m) => m !== module)
+        : [...prev.modules, module],
+    }));
+  };
 
   if (authLoading || loading) {
     return (
@@ -45,7 +204,6 @@ export default function PlansPage() {
     );
   }
 
-  // Map modules to features for display
   const getModuleFeatures = (modules: string[]) => {
     const moduleMap: Record<string, string> = {
       audio_to_audio: "Audio to Audio",
@@ -72,7 +230,6 @@ export default function PlansPage() {
     { title: "Total Plans", value: plans.length.toString() },
     { title: "Active Plans", value: plans.filter((p) => p.active).length.toString() },
     { title: "Inactive Plans", value: plans.filter((p) => !p.active).length.toString() },
-    { title: "Total Revenue", value: `$${plans.reduce((sum, p) => sum + Number(p.price), 0).toFixed(2)}` },
   ];
 
   return (
@@ -81,12 +238,12 @@ export default function PlansPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold">💳 Subscription Plans</h1>
+            <h1 className="text-3xl font-bold">Subscription Plans</h1>
             <p className="text-muted-foreground mt-1">
               Manage pricing tiers and subscription plans
             </p>
           </div>
-          <Button className="gap-2">
+          <Button className="gap-2" onClick={openAddModal}>
             <Plus className="h-4 w-4" />
             Create Plan
           </Button>
@@ -102,7 +259,7 @@ export default function PlansPage() {
         )}
 
         {/* Stats */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-3">
           {stats.map((stat) => (
             <Card key={stat.title}>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -183,10 +340,15 @@ export default function PlansPage() {
                         </div>
                       )}
                     </div>
-                    <Button variant="outline" className="w-full gap-2">
-                      <Edit className="h-4 w-4" />
-                      Edit Plan
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button variant="outline" className="flex-1 gap-2" onClick={() => openEditModal(plan)}>
+                        <Edit className="h-4 w-4" />
+                        Edit
+                      </Button>
+                      <Button variant="outline" size="icon" className="text-red-600" onClick={() => openDeleteModal(plan)}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </CardContent>
                 </Card>
               );
@@ -194,7 +356,217 @@ export default function PlansPage() {
           </div>
         )}
       </div>
+
+      {/* Add Plan Modal */}
+      <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Create New Plan</DialogTitle>
+            <DialogDescription>
+              Add a new subscription plan with modules and limits.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="name">Plan Name</Label>
+              <Input
+                id="name"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                placeholder="Pro Plan"
+              />
+            </div>
+            <div>
+              <Label htmlFor="price">Price (per month)</Label>
+              <Input
+                id="price"
+                type="number"
+                step="0.01"
+                value={formData.price}
+                onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                placeholder="49.99"
+              />
+            </div>
+            <div>
+              <Label htmlFor="requests">Requests per Day</Label>
+              <Input
+                id="requests"
+                type="number"
+                value={formData.limits.requests_per_day}
+                onChange={(e) => setFormData({ 
+                  ...formData, 
+                  limits: { ...formData.limits, requests_per_day: e.target.value }
+                })}
+                placeholder="10000"
+              />
+            </div>
+            <div>
+              <Label htmlFor="audio">Audio Minutes</Label>
+              <Input
+                id="audio"
+                type="number"
+                value={formData.limits.audio_minutes}
+                onChange={(e) => setFormData({ 
+                  ...formData, 
+                  limits: { ...formData.limits, audio_minutes: e.target.value }
+                })}
+                placeholder="500"
+              />
+            </div>
+            <div>
+              <Label>Modules</Label>
+              <div className="space-y-2 mt-2">
+                {availableModules.map((module) => (
+                  <div key={module.value} className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id={module.value}
+                      checked={formData.modules.includes(module.value)}
+                      onChange={() => toggleModule(module.value)}
+                      className="h-4 w-4"
+                    />
+                    <Label htmlFor={module.value} className="cursor-pointer">
+                      {module.label}
+                    </Label>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="active"
+                checked={formData.active}
+                onChange={(e) => setFormData({ ...formData, active: e.target.checked })}
+                className="h-4 w-4"
+              />
+              <Label htmlFor="active">Active</Label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAddModal(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleAddPlan} disabled={submitting}>
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create Plan"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Plan Modal */}
+      <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit Plan</DialogTitle>
+            <DialogDescription>
+              Update plan details, modules, and limits.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="edit-name">Plan Name</Label>
+              <Input
+                id="edit-name"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="edit-price">Price (per month)</Label>
+              <Input
+                id="edit-price"
+                type="number"
+                step="0.01"
+                value={formData.price}
+                onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="edit-requests">Requests per Day</Label>
+              <Input
+                id="edit-requests"
+                type="number"
+                value={formData.limits.requests_per_day}
+                onChange={(e) => setFormData({ 
+                  ...formData, 
+                  limits: { ...formData.limits, requests_per_day: e.target.value }
+                })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="edit-audio">Audio Minutes</Label>
+              <Input
+                id="edit-audio"
+                type="number"
+                value={formData.limits.audio_minutes}
+                onChange={(e) => setFormData({ 
+                  ...formData, 
+                  limits: { ...formData.limits, audio_minutes: e.target.value }
+                })}
+              />
+            </div>
+            <div>
+              <Label>Modules</Label>
+              <div className="space-y-2 mt-2">
+                {availableModules.map((module) => (
+                  <div key={module.value} className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id={`edit-${module.value}`}
+                      checked={formData.modules.includes(module.value)}
+                      onChange={() => toggleModule(module.value)}
+                      className="h-4 w-4"
+                    />
+                    <Label htmlFor={`edit-${module.value}`} className="cursor-pointer">
+                      {module.label}
+                    </Label>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="edit-active"
+                checked={formData.active}
+                onChange={(e) => setFormData({ ...formData, active: e.target.checked })}
+                className="h-4 w-4"
+              />
+              <Label htmlFor="edit-active">Active</Label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditModal(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleUpdatePlan} disabled={submitting}>
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Update Plan"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Modal */}
+      <Dialog open={showDeleteModal} onOpenChange={setShowDeleteModal}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Plan</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete <strong>{selectedPlan?.name}</strong>? This action cannot be undone.
+              Clients with this plan may be affected.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDeleteModal(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleDeletePlan} disabled={submitting}>
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Delete"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AdminLayout>
   );
 }
-

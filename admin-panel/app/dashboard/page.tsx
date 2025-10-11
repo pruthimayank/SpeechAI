@@ -1,19 +1,47 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Users, DollarSign, Activity, TrendingUp, AlertCircle } from "lucide-react";
+import { Users, Activity, TrendingUp, AlertCircle, Loader2 } from "lucide-react";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
+import { getAllClients } from "@/lib/clientsApi";
+import { getAllPlans } from "@/lib/plansApi";
 
 export default function DashboardPage() {
   const { admin, loading } = useAdminAuth(true);
+  const [clients, setClients] = useState<any[]>([]);
+  const [plans, setPlans] = useState<any[]>([]);
+  const [dataLoading, setDataLoading] = useState(true);
 
-  if (loading) {
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        setDataLoading(true);
+        const [clientsData, plansData] = await Promise.all([
+          getAllClients(),
+          getAllPlans(),
+        ]);
+        setClients(clientsData);
+        setPlans(plansData);
+      } catch (error) {
+        console.error("Error fetching data:", error);
+      } finally {
+        setDataLoading(false);
+      }
+    }
+
+    if (!loading && admin) {
+      fetchData();
+    }
+  }, [loading, admin]);
+
+  if (loading || dataLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
-          <div className="h-12 w-12 animate-spin rounded-full border-4 border-primary border-t-transparent mx-auto mb-4"></div>
+          <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
           <p className="text-muted-foreground">Loading...</p>
         </div>
       </div>
@@ -23,31 +51,31 @@ export default function DashboardPage() {
   const stats = [
     {
       title: "Total Clients",
-      value: "1,234",
-      change: "+8%",
+      value: clients.length.toString(),
+      change: `${clients.filter(c => c.is_active !== false).length} active`,
       icon: Users,
       trend: "up",
     },
     {
-      title: "Revenue This Month",
-      value: "$12,345",
-      change: "+15%",
-      icon: DollarSign,
+      title: "Total Plans",
+      value: plans.length.toString(),
+      change: `${plans.filter(p => p.active).length} active`,
+      icon: TrendingUp,
       trend: "up",
     },
     {
       title: "API Calls Today",
-      value: "456.7K",
-      change: "+23%",
+      value: "0",
+      change: "Coming soon",
       icon: Activity,
       trend: "up",
     },
     {
       title: "Active Sessions",
-      value: "156",
-      change: "-5%",
+      value: "0",
+      change: "Coming soon",
       icon: TrendingUp,
-      trend: "down",
+      trend: "up",
     },
   ];
 
@@ -83,7 +111,7 @@ export default function DashboardPage() {
       <div className="space-y-6">
         {/* Header */}
         <div>
-          <h1 className="text-3xl font-bold">Welcome back, {admin?.name || "Admin"}! 👋</h1>
+          <h1 className="text-3xl font-bold">Welcome back, {admin?.name || "Admin"}!</h1>
           <p className="text-muted-foreground mt-1">
             Here's what's happening with your platform today.
           </p>
@@ -114,32 +142,17 @@ export default function DashboardPage() {
         </div>
 
         {/* Charts Row */}
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6">
           <Card>
             <CardHeader>
-              <CardTitle>📈 API Usage Over Time</CardTitle>
+              <CardTitle>API Usage Over Time</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="h-[300px] flex items-center justify-center border-2 border-dashed rounded-lg">
                 <div className="text-center text-muted-foreground">
                   <Activity className="h-12 w-12 mx-auto mb-2 opacity-50" />
                   <p>Line chart visualization</p>
-                  <p className="text-sm">(Integrate with Recharts)</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>💰 Revenue by Plan</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="h-[300px] flex items-center justify-center border-2 border-dashed rounded-lg">
-                <div className="text-center text-muted-foreground">
-                  <DollarSign className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                  <p>Pie chart visualization</p>
-                  <p className="text-sm">(Integrate with Recharts)</p>
+                  <p className="text-sm">(Coming soon - integrate with analytics API)</p>
                 </div>
               </div>
             </CardContent>
@@ -149,7 +162,7 @@ export default function DashboardPage() {
         {/* Recent Activity */}
         <Card>
           <CardHeader>
-            <CardTitle>📝 Recent Activity</CardTitle>
+            <CardTitle>Recent Activity</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">

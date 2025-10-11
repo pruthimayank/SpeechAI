@@ -2,39 +2,193 @@
 
 import { useState, useEffect } from "react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Users, Search, Plus, Edit, Trash2, Eye, Loader2 } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { Users, Search, Plus, Edit, Trash2, Eye, Loader2, X } from "lucide-react";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
-import { getAllClients, type Client } from "@/lib/clientsApi";
+import { 
+  getAllClients, 
+  createClient, 
+  updateClient, 
+  deleteClient, 
+  type Client,
+  type CreateClientRequest,
+  type UpdateClientRequest 
+} from "@/lib/clientsApi";
+import { getAllPlans, type SubscriptionPlan } from "@/lib/plansApi";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export default function ClientsPage() {
   const { admin, loading: authLoading } = useAdminAuth(true);
   const [clients, setClients] = useState<Client[]>([]);
+  const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  
+  // Modal states
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showViewModal, setShowViewModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [selectedClient, setSelectedClient] = useState<Client | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  
+  // Form states
+  const [formData, setFormData] = useState({
+    name: "",
+    username: "",
+    email: "",
+    password: "",
+    subscription_plan_id: "",
+    is_active: true,
+  });
 
   useEffect(() => {
-    async function fetchClients() {
-      try {
-        setLoading(true);
-        const data = await getAllClients();
-        setClients(data);
-      } catch (err: any) {
-        setError(err.message || "Failed to fetch clients");
-        console.error("Error fetching clients:", err);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    if (!authLoading && admin) {
-      fetchClients();
-    }
+    fetchData();
   }, [authLoading, admin]);
+
+  async function fetchData() {
+    if (authLoading || !admin) return;
+    
+    try {
+      setLoading(true);
+      const [clientsData, plansData] = await Promise.all([
+        getAllClients(),
+        getAllPlans(),
+      ]);
+      setClients(clientsData);
+      setPlans(plansData);
+    } catch (err: any) {
+      setError(err.message || "Failed to fetch data");
+      console.error("Error fetching data:", err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const handleAddClient = async () => {
+    try {
+      setSubmitting(true);
+      const clientData: CreateClientRequest = {
+        name: formData.name,
+        username: formData.username,
+        email: formData.email,
+        password: formData.password,
+        subscription_plan_id: formData.subscription_plan_id && formData.subscription_plan_id !== "none" 
+          ? parseInt(formData.subscription_plan_id) 
+          : undefined,
+      };
+      
+      await createClient(clientData);
+      await fetchData();
+      setShowAddModal(false);
+      resetForm();
+    } catch (err: any) {
+      alert(err.message || "Failed to create client");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleUpdateClient = async () => {
+    if (!selectedClient?.id) return;
+    
+    try {
+      setSubmitting(true);
+      const updateData: UpdateClientRequest = {
+        name: formData.name || undefined,
+        email: formData.email || undefined,
+        password: formData.password || undefined,
+        subscription_plan_id: formData.subscription_plan_id && formData.subscription_plan_id !== "none"
+          ? parseInt(formData.subscription_plan_id) 
+          : undefined,
+        is_active: formData.is_active,
+      };
+      
+      await updateClient(selectedClient.id, updateData);
+      await fetchData();
+      setShowEditModal(false);
+      resetForm();
+    } catch (err: any) {
+      alert(err.message || "Failed to update client");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteClient = async () => {
+    if (!selectedClient?.id) return;
+    
+    try {
+      setSubmitting(true);
+      await deleteClient(selectedClient.id);
+      await fetchData();
+      setShowDeleteModal(false);
+      setSelectedClient(null);
+    } catch (err: any) {
+      alert(err.message || "Failed to delete client");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const resetForm = () => {
+    setFormData({
+      name: "",
+      username: "",
+      email: "",
+      password: "",
+      subscription_plan_id: "none",
+      is_active: true,
+    });
+    setSelectedClient(null);
+  };
+
+  const openAddModal = () => {
+    resetForm();
+    setShowAddModal(true);
+  };
+
+  const openEditModal = (client: Client) => {
+    setSelectedClient(client);
+    setFormData({
+      name: client.name,
+      username: client.username,
+      email: client.email,
+      password: "",
+      subscription_plan_id: client.subscription_plan?.id.toString() || "none",
+      is_active: client.is_active !== false,
+    });
+    setShowEditModal(true);
+  };
+
+  const openViewModal = (client: Client) => {
+    setSelectedClient(client);
+    setShowViewModal(true);
+  };
+
+  const openDeleteModal = (client: Client) => {
+    setSelectedClient(client);
+    setShowDeleteModal(true);
+  };
 
   if (authLoading || loading) {
     return (
@@ -47,7 +201,6 @@ export default function ClientsPage() {
     );
   }
 
-  // Filter clients based on search query
   const filteredClients = clients.filter(
     (client) =>
       client.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -67,12 +220,12 @@ export default function ClientsPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold">👥 Clients</h1>
+            <h1 className="text-3xl font-bold">Clients</h1>
             <p className="text-muted-foreground mt-1">
               Manage all your clients and their accounts
             </p>
           </div>
-          <Button className="gap-2">
+          <Button className="gap-2" onClick={openAddModal}>
             <Plus className="h-4 w-4" />
             Add Client
           </Button>
@@ -139,33 +292,15 @@ export default function ClientsPage() {
                       <div>
                         <p className="font-semibold">{client.name}</p>
                         <p className="text-sm text-muted-foreground">{client.email}</p>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Username: {client.username}
-                        </p>
                       </div>
                     </div>
                     
                     <div className="flex items-center gap-4">
                       <div className="text-right">
                         {client.subscription_plan ? (
-                          <>
-                            <Badge variant="outline">{client.subscription_plan.name}</Badge>
-                            <p className="text-xs text-muted-foreground mt-1">
-                              ${client.subscription_plan.price}/month
-                            </p>
-                          </>
+                          <Badge variant="outline">{client.subscription_plan.name}</Badge>
                         ) : (
                           <Badge variant="secondary">No Plan</Badge>
-                        )}
-                      </div>
-                      
-                      <div className="text-right">
-                        {client.api_key && (
-                          <div className="max-w-[150px]">
-                            <p className="text-xs text-muted-foreground truncate">
-                              API Key: {client.api_key.substring(0, 12)}...
-                            </p>
-                          </div>
                         )}
                       </div>
                       
@@ -174,13 +309,13 @@ export default function ClientsPage() {
                       </Badge>
                       
                       <div className="flex gap-1">
-                        <Button variant="ghost" size="sm">
+                        <Button variant="ghost" size="sm" onClick={() => openViewModal(client)}>
                           <Eye className="h-4 w-4" />
                         </Button>
-                        <Button variant="ghost" size="sm">
+                        <Button variant="ghost" size="sm" onClick={() => openEditModal(client)}>
                           <Edit className="h-4 w-4" />
                         </Button>
-                        <Button variant="ghost" size="sm" className="text-red-600">
+                        <Button variant="ghost" size="sm" className="text-red-600" onClick={() => openDeleteModal(client)}>
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
@@ -192,7 +327,260 @@ export default function ClientsPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Add Client Modal */}
+      <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add New Client</DialogTitle>
+            <DialogDescription>
+              Create a new client account. An API key will be generated automatically.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="name">Name</Label>
+              <Input
+                id="name"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                placeholder="John Doe"
+              />
+            </div>
+            <div>
+              <Label htmlFor="username">Username</Label>
+              <Input
+                id="username"
+                value={formData.username}
+                onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                placeholder="johndoe"
+              />
+            </div>
+            <div>
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                placeholder="john@example.com"
+              />
+            </div>
+            <div>
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                value={formData.password}
+                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                placeholder="••••••••"
+              />
+            </div>
+            <div>
+              <Label htmlFor="plan">Subscription Plan (Optional)</Label>
+              <Select
+                value={formData.subscription_plan_id || "none"}
+                onValueChange={(value) => setFormData({ ...formData, subscription_plan_id: value })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a plan" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No Plan</SelectItem>
+                  {plans.map((plan) => (
+                    <SelectItem key={plan.id} value={plan.id.toString()}>
+                      {plan.name} - ${plan.price}/month
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAddModal(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleAddClient} disabled={submitting}>
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create Client"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Client Modal */}
+      <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Client</DialogTitle>
+            <DialogDescription>
+              Update client information. Leave password empty to keep current password.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="edit-name">Name</Label>
+              <Input
+                id="edit-name"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="edit-email">Email</Label>
+              <Input
+                id="edit-email"
+                type="email"
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="edit-password">Password (leave empty to keep current)</Label>
+              <Input
+                id="edit-password"
+                type="password"
+                value={formData.password}
+                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                placeholder="••••••••"
+              />
+            </div>
+            <div>
+              <Label htmlFor="edit-plan">Subscription Plan</Label>
+              <Select
+                value={formData.subscription_plan_id || "none"}
+                onValueChange={(value) => setFormData({ ...formData, subscription_plan_id: value })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a plan" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No Plan</SelectItem>
+                  {plans.map((plan) => (
+                    <SelectItem key={plan.id} value={plan.id.toString()}>
+                      {plan.name} - ${plan.price}/month
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="edit-active"
+                checked={formData.is_active}
+                onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
+                className="h-4 w-4"
+              />
+              <Label htmlFor="edit-active">Active</Label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditModal(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleUpdateClient} disabled={submitting || !formData.name || !formData.email}>
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Update Client"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* View Client Modal */}
+      <Dialog open={showViewModal} onOpenChange={setShowViewModal}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Client Details</DialogTitle>
+          </DialogHeader>
+          {selectedClient && (
+            <div className="space-y-4">
+              <div>
+                <Label className="text-muted-foreground">Name</Label>
+                <p className="text-lg font-semibold">{selectedClient.name}</p>
+              </div>
+              <div>
+                <Label className="text-muted-foreground">Username</Label>
+                <p>{selectedClient.username}</p>
+              </div>
+              <div>
+                <Label className="text-muted-foreground">Email</Label>
+                <p>{selectedClient.email}</p>
+              </div>
+              <div>
+                <Label className="text-muted-foreground">API Key</Label>
+                <p className="font-mono text-sm break-all bg-muted p-2 rounded">
+                  {selectedClient.api_key || "Not generated"}
+                </p>
+              </div>
+              <div>
+                <Label className="text-muted-foreground">Subscription Plan</Label>
+                <p>
+                  {selectedClient.subscription_plan ? (
+                    <span>
+                      {selectedClient.subscription_plan.name} - ${selectedClient.subscription_plan.price}/month
+                    </span>
+                  ) : (
+                    "No Plan"
+                  )}
+                </p>
+              </div>
+              <div>
+                <Label className="text-muted-foreground">Status</Label>
+                <p>
+                  <Badge variant={selectedClient.is_active !== false ? "default" : "destructive"}>
+                    {selectedClient.is_active !== false ? "Active" : "Inactive"}
+                  </Badge>
+                </p>
+              </div>
+              {selectedClient.subscription_plan && (
+                <>
+                  <div>
+                    <Label className="text-muted-foreground">Modules</Label>
+                    <div className="flex flex-wrap gap-2 mt-1">
+                      {selectedClient.subscription_plan.modules.map((module) => (
+                        <Badge key={module} variant="outline">{module}</Badge>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <Label className="text-muted-foreground">Limits</Label>
+                    <div className="text-sm mt-1">
+                      {Object.entries(selectedClient.subscription_plan.limits).map(([key, value]) => (
+                        <div key={key} className="flex justify-between">
+                          <span className="text-muted-foreground">{key}:</span>
+                          <span>{value}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+          <DialogFooter>
+            <Button onClick={() => setShowViewModal(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Modal */}
+      <Dialog open={showDeleteModal} onOpenChange={setShowDeleteModal}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Client</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete <strong>{selectedClient?.name}</strong>? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDeleteModal(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleDeleteClient} disabled={submitting}>
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Delete"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AdminLayout>
   );
 }
-
