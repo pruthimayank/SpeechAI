@@ -37,6 +37,17 @@ class TokenAuthMiddleware:
                     if self._is_token_expired(token):
                         return JsonResponse({'error': 'Client token expired'}, status=403)
                     request.client = client
+                    
+                    #  add client's API key to request headers
+                    if client.api_key and request.path.startswith('/api/modules-prompt/'):
+                        request.META['HTTP_X_API_KEY'] = client.api_key
+                    else:
+                        print(f" DEBUG: API key NOT added. Reason:")
+                        if not client.api_key:
+                            print(f"   - Client has no API key")
+                        if not request.path.startswith('/api/modules-prompt/'):
+                            print(f"   - Path doesn't match")
+                        
                 except CustomClient.DoesNotExist:
                     return JsonResponse({'error': 'Invalid auth token'}, status=403)
 

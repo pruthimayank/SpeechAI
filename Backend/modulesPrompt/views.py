@@ -1,11 +1,26 @@
 import io, os, base64
+import ssl
+import certifi
+import httpx
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from groq import Groq
+from customClient.models import CustomClient
 
 # Initialize Groq client
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-client = Groq(api_key=GROQ_API_KEY)
+if not GROQ_API_KEY:
+    print("WARNING: GROQ_API_KEY not found in environment!")
+else:
+    print(f"GROQ_API_KEY loaded: {GROQ_API_KEY[:20]}...")
+
+# Disable SSL verification (development only!)
+http_client = httpx.Client(
+    verify=False,  
+    timeout=30.0
+)
+print(" SSL verification is DISABLED for development")
+client = Groq(api_key=GROQ_API_KEY, http_client=http_client)
 
 # Helper Functions
 
@@ -13,15 +28,19 @@ def get_client_from_header(request):
     if not getattr(request, 'client', None):
         return None, Response({'valid': False, 'error': 'Invalid or missing auth token'}, status=403)
 
-    api_key = request.headers.get("X-API-Key")
-    if not api_key:
-        return None, Response({'valid': False, 'error': 'Missing X-API-Key'}, status=403)
+    if not request.client.api_key:
+        return None, Response({'error': 'Client does not have an API key. Please contact admin.'}, status=403)
 
-    try:
-        client = CustomClient.objects.get(api_key=api_key)
-        return client, None
-    except CustomClient.DoesNotExist:
-        return None, Response({'valid': False, 'error': 'Invalid X-API-Key'}, status=403)
+    api_key_from_meta = request.META.get("HTTP_X_API_KEY")
+
+    if not api_key_from_meta:
+        return None, Response({'error': 'Missing API key'}, status=403)
+    
+    # Verify the API key matches the authenticated client
+    if request.client.api_key != api_key_from_meta:
+        return None, Response({'error': 'API key mismatch'}, status=403)
+    
+    return request.client, None
 
 # requests : 30/minute and 14.4K/day
 # tokens : 6K/minute and 500K/day

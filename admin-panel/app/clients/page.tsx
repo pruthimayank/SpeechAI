@@ -478,7 +478,7 @@ export default function ClientsPage() {
             <Button variant="outline" onClick={() => setShowEditModal(false)}>
               Cancel
             </Button>
-            <Button onClick={handleUpdateClient} disabled={submitting || !formData.name || !formData.email}>
+            <Button onClick={handleUpdateClient} disabled={submitting}>
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Update Client"}
             </Button>
           </DialogFooter>

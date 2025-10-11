@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Radio } from "lucide-react";
-import api from "@/lib/api";
+import { clientLogin, storeClientSession } from "@/lib/clientAuth";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -33,18 +33,19 @@ export default function LoginPage() {
     setSuccessMessage("");
 
     try {
-      const response = await api.post("/auth/login/", {
-        email,
-        password,
-      });
+      // Call real backend API
+      const response = await clientLogin(email, password);
 
-      if (response.data.token) {
-        localStorage.setItem("token", response.data.token);
-        localStorage.setItem("user", JSON.stringify(response.data.user));
+      // Store token, API key, and user data
+      storeClientSession(response.token, response.api_key, response.client);
+
+      // Show success and redirect
+      setSuccessMessage("Login successful! Redirecting...");
+      setTimeout(() => {
         router.push("/dashboard");
-      }
+      }, 500);
     } catch (err: any) {
-      setError(err.response?.data?.message || "Invalid credentials. Please try again.");
+      setError(err.message || "Invalid credentials. Please try again.");
     } finally {
       setIsLoading(false);
     }
