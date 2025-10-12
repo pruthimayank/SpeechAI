@@ -11,36 +11,46 @@ import { AgentCard } from "@/components/phone/AgentCard";
 import { CallHistoryItem } from "@/components/phone/CallHistoryItem";
 import { 
   BarChart3, TrendingUp, Clock, Zap, FileText, Mic, MessageSquare, Radio, 
-  Phone, PhoneCall, Plus, CheckCircle 
+  Phone, PhoneCall, Plus, CheckCircle, Loader2 
 } from "lucide-react";
 import Link from "next/link";
+import { useClientAuth } from "@/hooks/useClientAuth";
 
 export default function DashboardPage() {
   const router = useRouter();
-  const [user, setUser] = useState<any>(null);
+  // Authentication
+  const { user: authUser, loading: authLoading } = useClientAuth(true);
 
-  useEffect(() => {
-    const userData = localStorage.getItem("user");
-    if (userData) {
-      setUser(JSON.parse(userData));
-    }
-  }, []);
-
-  // Mock data - replace with actual API calls
+  // Get user's subscription plan
+  const userPlan = authUser?.subscription_plan;
+  
+  // Usage stats - to be implemented with analytics backend
   const stats = {
-    totalRequests: 8542,
-    requestsLimit: 10000,
-    minutesProcessed: 345,
-    minutesLimit: 600,
-    requestsToday: 245,
-    successRate: 99.2,
+    totalRequests: "Coming Soon", // Will be tracked via analytics
+    requestsLimit: userPlan?.limits?.requests_per_day || "N/A",
+    minutesProcessed: "Coming Soon", // Will be tracked via analytics
+    minutesLimit: userPlan?.limits?.audio_minutes || "N/A",
+    requestsToday: "Coming Soon", // Will be tracked via analytics
+    successRate: "N/A", // Will be tracked via analytics
   };
 
   const recentActivities = [
     { type: "Voice-to-Text", time: "2 mins ago", status: "completed" },
-    { type: "API key regenerated", time: "1 hour ago", status: "success" },
-    { type: "Text-to-Speech batch job", time: "3 hours ago", status: "completed" },
+    { type: "Text-to-Speech conversion", time: "1 hour ago", status: "completed" },
+    { type: "Speech-to-Text job", time: "3 hours ago", status: "completed" },
   ];
+
+  // Show loading state
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
+          <p className="text-muted-foreground">Loading dashboard...</p>
+        </div>
+      </div>
+    );
+  }
 
   const services = [
     { name: "Text-to-Speech", icon: Mic, href: "/services/text-to-speech", color: "bg-blue-500" },
@@ -124,11 +134,11 @@ export default function DashboardPage() {
   };
 
   return (
-    <DashboardLayout user={user}>
+    <DashboardLayout user={authUser}>
       <div className="space-y-6">
         {/* Welcome Section */}
         <div>
-          <h1 className="text-3xl font-bold">Welcome back, {user?.name || "User"}! 👋</h1>
+          <h1 className="text-3xl font-bold">Welcome back, {authUser?.name || "User"}!</h1>
           <p className="text-muted-foreground mt-1">
             Here's what's happening with your account today.
           </p>
@@ -143,14 +153,13 @@ export default function DashboardPage() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                {stats.totalRequests.toLocaleString()}/{stats.requestsLimit.toLocaleString()}
+                {stats.totalRequests} / {stats.requestsLimit}
               </div>
-              <Progress
-                value={(stats.totalRequests / stats.requestsLimit) * 100}
-                className="mt-2"
-              />
               <p className="text-xs text-muted-foreground mt-2">
-                {((stats.totalRequests / stats.requestsLimit) * 100).toFixed(1)}% of monthly limit
+                Daily API call usage
+              </p>
+              <p className="text-xs text-blue-600 mt-1">
+                Analytics tracking coming soon
               </p>
             </CardContent>
           </Card>
@@ -163,7 +172,10 @@ export default function DashboardPage() {
             <CardContent>
               <div className="text-2xl font-bold">{stats.requestsToday}</div>
               <p className="text-xs text-muted-foreground mt-2">
-                <span className="text-green-600">↑ 12%</span> from yesterday
+                Real-time tracking
+              </p>
+              <p className="text-xs text-blue-600 mt-1">
+                Analytics tracking coming soon
               </p>
             </CardContent>
           </Card>
@@ -174,9 +186,9 @@ export default function DashboardPage() {
               <Zap className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{user?.plan || "Pro"}</div>
+              <div className="text-2xl font-bold">{userPlan?.name || "No Plan"}</div>
               <Button variant="link" className="p-0 h-auto text-xs mt-2" asChild>
-                <Link href="/billing">Upgrade Plan</Link>
+                <Link href="/billing">View Plans</Link>
               </Button>
             </CardContent>
           </Card>
@@ -184,7 +196,7 @@ export default function DashboardPage() {
 
         {/* Quick Actions */}
         <div>
-          <h2 className="text-xl font-semibold mb-4">🔥 Quick Actions</h2>
+          <h2 className="text-xl font-semibold mb-4">Quick Actions</h2>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {services.map((service) => {
               const Icon = service.icon;
@@ -209,7 +221,7 @@ export default function DashboardPage() {
         {/* Usage Analytics Chart */}
         <Card>
           <CardHeader>
-            <CardTitle>📈 Usage Analytics</CardTitle>
+            <CardTitle>Usage Analytics</CardTitle>
             <CardDescription>Last 30 Days</CardDescription>
           </CardHeader>
           <CardContent>
@@ -226,7 +238,7 @@ export default function DashboardPage() {
         {/* Recent Activities */}
         <Card>
           <CardHeader>
-            <CardTitle>📝 Recent Activities</CardTitle>
+            <CardTitle>Recent Activities</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
@@ -250,7 +262,7 @@ export default function DashboardPage() {
         <div className="border-t pt-8">
           <div className="flex items-center justify-between mb-6">
             <div>
-              <h2 className="text-2xl font-bold">📞 Phone Services</h2>
+              <h2 className="text-2xl font-bold">Phone Services</h2>
               <p className="text-muted-foreground mt-1">
                 Manage your AI phone agents and calls
               </p>

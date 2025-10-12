@@ -38,6 +38,7 @@ export function useClientAuth(requireAuth = true) {
             name: result.client.name,
             email: result.client.email,
             plan: result.client.subscription_plan?.name || "Free",
+            subscription_plan: result.client.subscription_plan, // Include full plan object
             apiKey: result.client.api_key,
           });
           setAuthenticated(true);

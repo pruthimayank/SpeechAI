@@ -7,12 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Upload, Play, Pause, Download, FileAudio, Sparkles, RefreshCw, Mic } from "lucide-react";
+import { Upload, Play, Pause, Download, FileAudio, Sparkles, RefreshCw, Mic, Loader2 } from "lucide-react";
 import { useDropzone } from "react-dropzone";
-import api from "@/lib/api";
+import { useClientAuth } from "@/hooks/useClientAuth";
 
 export default function SpeechToSpeechPage() {
-  const [user, setUser] = useState<any>(null);
+  // Authentication
+  const { user: authUser, loading: authLoading } = useClientAuth(true);
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   const [transformedAudioUrl, setTransformedAudioUrl] = useState("");
   const [targetVoice, setTargetVoice] = useState("sarah");
@@ -26,13 +27,9 @@ export default function SpeechToSpeechPage() {
   const [customVoiceName, setCustomVoiceName] = useState("");
   const [customVoiceFile, setCustomVoiceFile] = useState<File | null>(null);
   const [savedCustomVoices, setSavedCustomVoices] = useState<any[]>([]);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    const userData = localStorage.getItem("user");
-    if (userData) {
-      setUser(JSON.parse(userData));
-    }
-    
     // Load saved custom voices from localStorage
     const savedVoices = localStorage.getItem("customVoices");
     if (savedVoices) {
@@ -59,24 +56,17 @@ export default function SpeechToSpeechPage() {
     if (!sourceFile) return;
 
     setIsLoading(true);
+    setError("");
+    
     try {
-      const formData = new FormData();
-      formData.append("audio", sourceFile);
-      formData.append("targetVoice", targetVoice);
-      formData.append("language", language);
-      formData.append("role", role);
-      formData.append("preserveEmotion", preserveEmotion.toString());
-      formData.append("adjustSpeed", adjustSpeed.toString());
-
-      const response = await api.post("/api/speech-to-speech/", formData, {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-      });
-
-      setTransformedAudioUrl(response.data.audioUrl);
-    } catch (error) {
+      // TODO: Implement speech-to-speech API call when backend is ready
+      // For now, show a "coming soon" message
+      setError("Speech-to-Speech transformation is coming soon! The backend API is not yet implemented.");
+      setTransformedAudioUrl("");
+    } catch (error: any) {
       console.error("Transformation error:", error);
+      setError(error.message || "Unable to transform speech. Please try again.");
+      setTransformedAudioUrl("");
     } finally {
       setIsLoading(false);
     }
@@ -147,8 +137,20 @@ export default function SpeechToSpeechPage() {
     })),
   ];
 
+  // Show loading state while authenticating
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
+          <p className="text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <DashboardLayout user={user}>
+    <DashboardLayout user={authUser}>
       <div className="max-w-6xl mx-auto space-y-6">
         <div>
           <h1 className="text-3xl font-bold">Speech-to-Speech</h1>
@@ -160,7 +162,7 @@ export default function SpeechToSpeechPage() {
         {/* Voice Transformation Settings */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">🎙️ Voice Transformation</CardTitle>
+            <CardTitle className="text-lg">Voice Transformation</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid gap-6 md:grid-cols-2">
@@ -294,10 +296,16 @@ export default function SpeechToSpeechPage() {
               
               <div className="p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-900">
                 <p className="text-sm text-muted-foreground">
-                  💡 <strong>Character-based Transformation:</strong> The role influences the speaking mannerisms and delivery style. A "Teacher" will sound instructional, while a "Comedian" will have a more playful tone.
+                  <strong>Character-based Transformation:</strong> The role influences the speaking mannerisms and delivery style. A "Teacher" will sound instructional, while a "Comedian" will have a more playful tone.
                 </p>
               </div>
             </div>
+
+            {error && (
+              <div className="mt-4 p-3 text-sm text-red-600 bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-900/50 rounded-md">
+                {error}
+              </div>
+            )}
 
             {sourceFile && (
               <div className="mt-6 flex justify-end">
@@ -306,8 +314,17 @@ export default function SpeechToSpeechPage() {
                   disabled={isLoading}
                   className="gap-2"
                 >
-                  <Sparkles className="h-4 w-4" />
-                  {isLoading ? "Processing..." : "Process Voice Conversion"}
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-4 w-4" />
+                      Process Voice Conversion
+                    </>
+                  )}
                 </Button>
               </div>
             )}
@@ -366,7 +383,7 @@ export default function SpeechToSpeechPage() {
                   <div className="flex-1">
                     <p className="text-sm font-medium mb-2">
                       {sourceFile?.name.replace(/\.[^/.]+$/, "")}_
-                      {voices.find((v) => v.id === targetVoice)?.name.split(" ")[0].toLowerCase()}.mp3
+                      {allVoices.find((v) => v.id === targetVoice)?.name.split(" ")[0].toLowerCase()}.mp3
                     </p>
                     <div className="h-2 bg-secondary rounded-full">
                       <div className="h-full w-1/3 bg-primary rounded-full" />
@@ -394,7 +411,7 @@ export default function SpeechToSpeechPage() {
         {showVoiceUpload && (
           <Card className="border-purple-200 dark:border-purple-900 bg-purple-50 dark:bg-purple-950/20">
             <CardHeader>
-              <CardTitle className="text-lg">🎤 Upload Custom Voice Sample</CardTitle>
+              <CardTitle className="text-lg">Upload Custom Voice Sample</CardTitle>
               <CardDescription>
                 Upload a 30-60 second audio sample to clone a voice for transformation
               </CardDescription>
@@ -512,7 +529,7 @@ export default function SpeechToSpeechPage() {
         <Card className="bg-purple-50 dark:bg-purple-950/20 border-purple-200 dark:border-purple-900">
           <CardContent className="pt-6">
             <p className="text-sm">
-              💡 <strong>Pro Tip:</strong> Clone your own voice for consistent branding across
+              <strong>Pro Tip:</strong> Clone your own voice for consistent branding across
               all content! Upload a sample above to get started.
             </p>
           </CardContent>

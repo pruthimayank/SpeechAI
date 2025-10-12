@@ -9,14 +9,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
-import { Download, Play, Pause, Volume2, Sparkles, Mic } from "lucide-react";
-import api from "@/lib/api";
-import { incrementUsage, isRateLimited, getRemainingConversions } from "@/lib/rateLimiter";
-import { useRouter } from "next/navigation";
+import { Download, Play, Pause, Volume2, Sparkles, Mic, Loader2 } from "lucide-react";
+import { textToSpeech } from "@/lib/aiModulesApi";
+import { useClientAuth } from "@/hooks/useClientAuth";
 
 export default function TextToSpeechPage() {
-  const router = useRouter();
-  const [user, setUser] = useState<any>(null);
+  // Authentication
+  const { user: authUser, loading: authLoading } = useClientAuth(true);
   const [inputText, setInputText] = useState("");
   const [audioUrl, setAudioUrl] = useState("");
   const [language, setLanguage] = useState("english");
@@ -32,14 +31,10 @@ export default function TextToSpeechPage() {
   const [customVoiceName, setCustomVoiceName] = useState("");
   const [customVoiceFile, setCustomVoiceFile] = useState<File | null>(null);
   const [savedCustomVoices, setSavedCustomVoices] = useState<any[]>([]);
+  const [error, setError] = useState("");
   const audioRef = useRef<HTMLAudioElement>(null);
 
   useEffect(() => {
-    const userData = localStorage.getItem("user");
-    if (userData) {
-      setUser(JSON.parse(userData));
-    }
-    
     // Load saved custom voices from localStorage
     const savedVoices = localStorage.getItem("customVoices");
     if (savedVoices) {
@@ -50,42 +45,21 @@ export default function TextToSpeechPage() {
   const handleGenerate = async () => {
     if (!inputText.trim()) return;
 
-    // Check rate limit for free users
-    if (isRateLimited()) {
-      alert(`You've reached your free limit! Sign up for unlimited conversions.`);
-      router.push("/signup");
-      return;
-    }
-
-    // Increment usage count
-    if (!incrementUsage()) {
-      alert("Unable to process request. Please try again or sign up for unlimited access.");
-      router.push("/signup");
-      return;
-    }
-
     setIsLoading(true);
+    setError("");
+    
     try {
-      const response = await api.post("/api/text-to-speech/", {
-        text: inputText,
-        language,
-        voice,
-        model,
-        role,
-        speed: speed[0],
-        pitch: pitch[0],
-        emotion,
+      // Call the secure API (no API key needed - backend adds it!)
+      const response = await textToSpeech({
+        prompt: inputText,
       });
-      setAudioUrl(response.data.audioUrl);
       
-      // Show remaining conversions
-      const remaining = getRemainingConversions();
-      if (remaining > 0 && remaining <= 3) {
-        alert(`Success! You have ${remaining} free conversion${remaining !== 1 ? 's' : ''} remaining today.`);
-      }
-    } catch (error) {
+      // Set the audio URL (base64 encoded with data URI)
+      setAudioUrl(response.audio);
+    } catch (error: any) {
       console.error("Generation error:", error);
-      alert("An error occurred. Please try again.");
+      setError(error.message || "Unable to generate speech. Please try again.");
+      setAudioUrl("");
     } finally {
       setIsLoading(false);
     }
@@ -174,8 +148,20 @@ export default function TextToSpeechPage() {
     })),
   ];
 
+  // Show loading state while authenticating
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
+          <p className="text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <DashboardLayout user={user}>
+    <DashboardLayout user={authUser}>
       <div className="max-w-6xl mx-auto space-y-6">
         <div>
           <h1 className="text-3xl font-bold">Text-to-Speech</h1>
@@ -187,7 +173,7 @@ export default function TextToSpeechPage() {
         {/* Voice Settings */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">🎙️ Voice Settings</CardTitle>
+            <CardTitle className="text-lg">Voice Settings</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -270,7 +256,7 @@ export default function TextToSpeechPage() {
             
             <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-900">
               <p className="text-sm text-muted-foreground">
-                💡 <strong>Role-based Speech:</strong> The selected role influences the speaking style and tone. A "Teacher" will sound educational and clear, while a "Storyteller" will be more expressive and engaging.
+                <strong>Role-based Speech:</strong> The selected role influences the speaking style and tone. A "Teacher" will sound educational and clear, while a "Storyteller" will be more expressive and engaging.
               </p>
             </div>
           </CardContent>
@@ -279,7 +265,7 @@ export default function TextToSpeechPage() {
         {/* Advanced Controls */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">🎛️ Advanced Controls</CardTitle>
+            <CardTitle className="text-lg">Advanced Controls</CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="space-y-2">
@@ -332,36 +318,58 @@ export default function TextToSpeechPage() {
         {/* Input Text */}
         <Card>
           <CardContent className="pt-6">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label>Enter your text</Label>
-                <span className="text-sm text-muted-foreground">
-                  {characterCount}/{maxCharacters}
-                </span>
-              </div>
-              <Textarea
-                placeholder="Enter your text here..."
-                value={inputText}
-                onChange={(e) => setInputText(e.target.value)}
-                className="min-h-[150px] resize-none"
-                maxLength={maxCharacters}
-              />
-              <div className="flex justify-between items-center">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setInputText("")}
-                >
-                  Clear
-                </Button>
-                <Button
-                  onClick={handleGenerate}
-                  disabled={isLoading || !inputText.trim()}
-                  className="gap-2"
-                >
-                  <Sparkles className="h-4 w-4" />
-                  {isLoading ? "Generating..." : "Generate Speech"}
-                </Button>
+            <div className="space-y-4">
+              {error && (
+                <div className="p-3 text-sm text-red-600 bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-900/50 rounded-md">
+                  {error}
+                </div>
+              )}
+              
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label>Enter your text</Label>
+                  <span className="text-sm text-muted-foreground">
+                    {characterCount}/{maxCharacters}
+                  </span>
+                </div>
+                <Textarea
+                  placeholder="Enter your text here..."
+                  value={inputText}
+                  onChange={(e) => setInputText(e.target.value)}
+                  className="min-h-[150px] resize-none"
+                  maxLength={maxCharacters}
+                  disabled={isLoading}
+                />
+                <div className="flex justify-between items-center">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setInputText("");
+                      setError("");
+                    }}
+                    disabled={isLoading}
+                  >
+                    Clear
+                  </Button>
+                  <Button
+                    onClick={handleGenerate}
+                    disabled={isLoading || !inputText.trim()}
+                    className="gap-2"
+                  >
+                    {isLoading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Generating...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="h-4 w-4" />
+                        Generate Speech
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
             </div>
           </CardContent>
@@ -415,7 +423,7 @@ export default function TextToSpeechPage() {
         {showVoiceUpload && (
           <Card className="border-purple-200 dark:border-purple-900 bg-purple-50 dark:bg-purple-950/20">
             <CardHeader>
-              <CardTitle className="text-lg">🎤 Upload Custom Voice Sample</CardTitle>
+              <CardTitle className="text-lg">Upload Custom Voice Sample</CardTitle>
               <CardDescription>
                 Upload a 30-60 second audio sample to clone a voice
               </CardDescription>

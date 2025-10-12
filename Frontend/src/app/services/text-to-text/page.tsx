@@ -120,7 +120,7 @@ export default function TextToTextPage() {
             
             <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-900">
               <p className="text-sm text-muted-foreground">
-                💡 <strong>Role-based Output:</strong> The AI will adapt its response style based on your selected role. For example, a "Teacher" will explain concepts clearly, while a "Comedian" will add humor.
+                <strong>Role-based Output:</strong> The AI will adapt its response style based on your selected role. For example, a "Teacher" will explain concepts clearly, while a "Comedian" will add humor.
               </p>
             </div>
           </CardContent>
@@ -215,16 +215,6 @@ export default function TextToTextPage() {
             </CardContent>
           </Card>
         )}
-
-        {/* Tip */}
-        <Card className="bg-blue-50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-900">
-          <CardContent className="pt-6">
-            <p className="text-sm">
-              💡 <strong>Secure & Fast:</strong> Your API key is managed server-side for maximum security. 
-              All requests are authenticated automatically - no need to manage keys in your browser!
-            </p>
-          </CardContent>
-        </Card>
       </div>
     </DashboardLayout>
   );

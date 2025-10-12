@@ -87,7 +87,7 @@ export default function AppointmentsPage() {
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div className="flex-1">
-            <h1 className="text-3xl font-bold">📅 Appointments</h1>
+            <h1 className="text-3xl font-bold">Appointments</h1>
             <p className="text-muted-foreground mt-1">
               Manage appointments scheduled by your AI agents
             </p>
@@ -221,7 +221,7 @@ export default function AppointmentsPage() {
         {/* Calendar Integration CTA */}
         <Card className="border-primary/50 bg-primary/5">
           <CardHeader>
-            <CardTitle>📅 Connect Your Calendar</CardTitle>
+            <CardTitle>Connect Your Calendar</CardTitle>
             <CardDescription>
               Sync appointments with Google Calendar, Outlook, or Cal.com
             </CardDescription>

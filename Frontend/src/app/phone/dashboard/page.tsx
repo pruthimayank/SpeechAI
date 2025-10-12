@@ -100,7 +100,7 @@ export default function PhoneDashboardPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold">📞 Phone Services</h1>
+            <h1 className="text-3xl font-bold">Phone Services</h1>
             <p className="text-muted-foreground mt-1">
               Manage your AI phone agents and view call analytics
             </p>
@@ -218,7 +218,7 @@ export default function PhoneDashboardPage() {
         {/* Getting Started */}
         <Card className="border-primary/50 bg-primary/5">
           <CardHeader>
-            <CardTitle>🚀 Getting Started with Phone Services</CardTitle>
+            <CardTitle>Getting Started with Phone Services</CardTitle>
             <CardDescription>
               Set up your first AI phone agent in minutes
             </CardDescription>

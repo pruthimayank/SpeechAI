@@ -10,11 +10,7 @@ import {
   Mic,
   MessageSquare,
   Radio,
-  Key,
-  BarChart3,
   CreditCard,
-  BookOpen,
-  HelpCircle,
   Menu,
   X,
   Lock,
@@ -61,11 +57,7 @@ const navigation = [
       { name: "Appointments", href: "/phone/appointments", icon: Calendar, requiresAuth: true },
     ],
   },
-  { name: "API Keys", href: "/api-keys", icon: Key, requiresAuth: true },
-  { name: "Analytics", href: "/analytics", icon: BarChart3, requiresAuth: true },
   { name: "Billing", href: "/billing", icon: CreditCard, requiresAuth: true },
-  { name: "Documentation", href: "/docs", icon: BookOpen, requiresAuth: false },
-  { name: "Support", href: "/support", icon: HelpCircle, requiresAuth: false },
 ];
 
 export function Sidebar() {

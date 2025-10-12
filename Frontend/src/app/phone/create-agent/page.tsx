@@ -37,27 +37,27 @@ export default function CreateAgentPage() {
   const agentTypes = [
     { 
       value: "receptionist", 
-      label: "🏢 Receptionist", 
+      label: "Receptionist", 
       description: "Answer calls, route to departments, provide info"
     },
     { 
       value: "appointment-setter", 
-      label: "📅 Appointment Setter", 
+      label: "Appointment Setter", 
       description: "Schedule meetings and manage calendars"
     },
     { 
       value: "lead-qualifier", 
-      label: "🎯 Lead Qualifier", 
+      label: "Lead Qualifier", 
       description: "Qualify leads and collect information"
     },
     { 
       value: "customer-service", 
-      label: "💬 Customer Service", 
+      label: "Customer Service", 
       description: "Handle customer inquiries and support"
     },
     { 
       value: "custom", 
-      label: "⚡ Custom Agent", 
+      label: "Custom Agent", 
       description: "Build your own custom AI agent"
     },
   ];
