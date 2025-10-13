@@ -25,15 +25,19 @@ def get_client_from_header(request):
     if not getattr(request, 'client', None):
         return None, Response({'valid': False, 'error': 'Invalid or missing auth token'}, status=403)
 
-    api_key = request.headers.get("X-API-KEY")
-    if not api_key:
-        return None, Response({'error': 'Missing X-API-KEY'}, status=403)
+    if not request.client.api_key:
+        return None, Response({'error': 'Client does not have an API key. Please contact admin.'}, status=403)
 
-    try:
-        client = CustomClient.objects.get(api_key=api_key)
-        return client, None
-    except CustomClient.DoesNotExist:
-        return None, Response({'error': 'Invalid X-API-KEY'}, status=403)
+    api_key_from_meta = request.META.get("X-API-KEY")
+
+    if not api_key_from_meta:
+        return None, Response({'error': 'Missing API key'}, status=403)
+    
+    # Verify the API key matches the authenticated client
+    if request.client.api_key != api_key_from_meta:
+        return None, Response({'error': 'API key mismatch'}, status=403)
+    
+    return request.client, None
 
 # requests : 30/minute and 14.4K/day
 # tokens : 6K/minute and 500K/day
