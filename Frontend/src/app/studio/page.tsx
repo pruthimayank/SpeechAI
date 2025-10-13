@@ -58,15 +58,15 @@ Welcome to my channel! Today we're discussing..."
             disabled={!script || isGenerating}
             className="w-full mt-4 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-full font-semibold hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {isGenerating ? '🎵 Generating...' : '🎵 Generate Voice'}
+            {isGenerating ? 'Generating...' : 'Generate Voice'}
           </button>
 
           {audioGenerated && (
             <div className="mt-6 p-4 bg-gray-50 rounded-lg">
-              <p className="text-sm font-medium text-gray-700 mb-2">🎧 Generated Audio</p>
+              <p className="text-sm font-medium text-gray-700 mb-2">Generated Audio</p>
               <div className="flex items-center space-x-4 bg-white p-4 rounded-lg">
                 <button className="w-10 h-10 bg-blue-600 text-white rounded-full flex items-center justify-center hover:bg-blue-700">
-                  ▶️
+                  Play
                 </button>
                 <div className="flex-1">
                   <div className="h-2 bg-gray-200 rounded-full">
@@ -77,10 +77,10 @@ Welcome to my channel! Today we're discussing..."
               </div>
               <div className="flex space-x-2 mt-4">
                 <button className="flex-1 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm">
-                  📥 Download MP3
+                  Download MP3
                 </button>
                 <button className="flex-1 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 text-sm">
-                  🔄 Regenerate
+                  Regenerate
                 </button>
               </div>
             </div>
@@ -91,7 +91,7 @@ Welcome to my channel! Today we're discussing..."
       {/* Right: Settings */}
       <div className="space-y-4">
         <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
-          <h3 className="font-semibold text-gray-900 mb-4">🎭 Voice Settings</h3>
+          <h3 className="font-semibold text-gray-900 mb-4">Voice Settings</h3>
 
           {/* Voice Selection */}
           <div className="mb-4">
@@ -106,12 +106,12 @@ Welcome to my channel! Today we're discussing..."
               <option value="emma">Emma - Friendly</option>
               <option value="raj">Raj - Indian Accent</option>
             </select>
-            <button className="text-xs text-blue-600 hover:underline mt-1">▶️ Preview</button>
+            <button className="text-xs text-blue-600 hover:underline mt-1">Preview</button>
           </div>
 
           {/* Language */}
           <div className="mb-4">
-            <label className="block text-sm font-medium text-gray-700 mb-2">🌍 Language</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Language</label>
             <select
               value={language}
               onChange={(e) => setLanguage(e.target.value)}
@@ -184,7 +184,7 @@ Welcome to my channel! Today we're discussing..."
 
         {/* Usage */}
         <div className="bg-blue-50 rounded-xl p-4 border border-blue-200">
-          <p className="text-sm font-medium text-gray-700 mb-2">📊 Usage This Month</p>
+          <p className="text-sm font-medium text-gray-700 mb-2">Usage This Month</p>
           <div className="flex justify-between text-sm mb-1">
             <span className="text-gray-600">187,432 / 500,000 chars</span>
             <span className="text-gray-600">37%</span>
@@ -201,9 +201,9 @@ Welcome to my channel! Today we're discussing..."
 function VoiceToVoiceModel() {
   return (
     <div className="bg-white rounded-xl p-8 shadow-sm border border-gray-200">
-      <h2 className="text-2xl font-bold mb-6 text-gray-900">🎙️→🎙️ Voice Transformer</h2>
+      <h2 className="text-2xl font-bold mb-6 text-gray-900">Voice Transformer</h2>
       <div className="text-center py-12 text-gray-500">
-        <div className="text-6xl mb-4">🎤</div>
+        <div className="text-4xl mb-4 font-bold">Voice Transform</div>
         <p>Voice-to-Voice transformation coming soon!</p>
         <p className="text-sm mt-2">Upload audio or record to transform voices</p>
       </div>
@@ -214,9 +214,9 @@ function VoiceToVoiceModel() {
 function VoiceToTextModel() {
   return (
     <div className="bg-white rounded-xl p-8 shadow-sm border border-gray-200">
-      <h2 className="text-2xl font-bold mb-6 text-gray-900">🎙️→📝 Transcription Studio</h2>
+      <h2 className="text-2xl font-bold mb-6 text-gray-900">Transcription Studio</h2>
       <div className="text-center py-12 text-gray-500">
-        <div className="text-6xl mb-4">📝</div>
+        <div className="text-4xl mb-4 font-bold">Transcription</div>
         <p>Voice-to-Text transcription coming soon!</p>
         <p className="text-sm mt-2">Upload podcasts, interviews, or meetings to transcribe</p>
       </div>
@@ -247,7 +247,7 @@ function TextToTextModel() {
       <div className="lg:col-span-3 bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col" style={{height: 'calc(100vh - 200px)'}}>
         {/* Header */}
         <div className="p-4 border-b border-gray-200 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-gray-900">💬 AI Writing Assistant</h2>
+          <h2 className="text-lg font-semibold text-gray-900">AI Writing Assistant</h2>
           <select
             value={model}
             onChange={(e) => setModel(e.target.value)}
@@ -295,18 +295,18 @@ function TextToTextModel() {
       {/* Sidebar */}
       <div className="space-y-4">
         <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-200">
-          <h3 className="font-semibold text-gray-900 mb-3">⚡ Quick Templates</h3>
+          <h3 className="font-semibold text-gray-900 mb-3">Quick Templates</h3>
           <div className="space-y-2 text-black  ">
             {['YouTube Script', 'Podcast Outline', 'Blog Article', 'Social Post'].map((template) => (
               <button key={template} className="w-full text-left px-3 py-2 bg-gray-50 hover:bg-gray-100 rounded-lg text-sm transition-colors">
-                📝 {template}
+                {template}
               </button>
             ))}
           </div>
         </div>
 
         <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-200">
-          <h3 className="font-semibold text-gray-900 mb-3">🎯 Style</h3>
+          <h3 className="font-semibold text-gray-900 mb-3">Style</h3>
           <select className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm mb-2 text-black  ">
             <option>Professional</option>
             <option>Casual</option>
@@ -337,10 +337,10 @@ function StudioContent() {
   }, [searchParams]);
 
   const models = [
-    { id: 'text-to-voice', name: 'Text-to-Voice', icon: '📝→🎙️' },
-    { id: 'voice-to-voice', name: 'Voice-to-Voice', icon: '🎙️→🎙️' },
-    { id: 'voice-to-text', name: 'Voice-to-Text', icon: '🎙️→📝' },
-    { id: 'text-to-text', name: 'Text-to-Text', icon: '📝→📝' },
+    { id: 'text-to-voice', name: 'Text-to-Voice', icon: 'TTS' },
+    { id: 'voice-to-voice', name: 'Voice-to-Voice', icon: 'VTV' },
+    { id: 'voice-to-text', name: 'Voice-to-Text', icon: 'STT' },
+    { id: 'text-to-text', name: 'Text-to-Text', icon: 'TTT' },
   ];
 
   const handleModelChange = (modelId: string) => {
@@ -355,7 +355,7 @@ function StudioContent() {
         <div className="px-6 py-4 flex items-center justify-between">
           <div className="flex items-center space-x-8">
             <Link href="/" className="flex items-center space-x-2">
-              <div className="text-2xl">🎙️</div>
+              <div className="text-2xl font-bold">{models.find(model => model.id === selectedModel)?.icon}</div>
               <span className="text-xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
                 SpeechAI
               </span>
@@ -375,7 +375,7 @@ function StudioContent() {
               <span className="text-sm font-medium text-gray-700">John Doe</span>
             </div>
             <button className="text-gray-600 hover:text-gray-900">
-              ⚙️
+              Settings
             </button>
           </div>
         </div>
@@ -431,7 +431,7 @@ function StudioContent() {
                 href="/usage"
                 className="flex items-center space-x-3 px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
               >
-                <span>📊</span>
+                <span>Stats</span>
                 <span className="text-sm">Usage</span>
               </Link>
               <Link 
