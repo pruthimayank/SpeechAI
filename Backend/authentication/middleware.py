@@ -36,10 +36,10 @@ class TokenAuthMiddleware:
                     request.client = client
                     
                     # add client's API key to request headers
-                    if client.api_key and request.path.startswith('/api/modules/'):
-                        request.META['X-API-KEY'] = client.api_key
-                    else:
-                        return JsonResponse({'error': 'API KEY not found'}, status=403)
+                    # if client.api_key and request.path.startswith('/api/modules/'):
+                    #     request.META['X-API-KEY'] = client.api_key
+                    # else:
+                    #     return JsonResponse({'error': 'API KEY not found'}, status=403)
                         
                 except CustomClient.DoesNotExist:
                     return JsonResponse({'error': 'Invalid auth token'}, status=403)
