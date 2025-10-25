@@ -237,5 +237,6 @@ admin-panel/next-env.d.ts
 
 # Documentation (generated files)
 *.md
+*.txt
 
 create_test_data.py
