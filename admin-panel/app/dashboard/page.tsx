@@ -130,7 +130,7 @@ export default function DashboardPage() {
                 <CardContent>
                   <div className="text-2xl font-bold">{stat.value}</div>
                   <p className="text-xs text-muted-foreground mt-1">
-                    <span className={stat.trend === "up" ? "text-green-600" : "text-red-600"}>
+                    <span className="text-foreground">
                       {stat.change}
                     </span>{" "}
                     from last period
@@ -174,10 +174,10 @@ export default function DashboardPage() {
                   <AlertCircle
                     className={`h-5 w-5 mt-0.5 ${
                       activity.type === "warning"
-                        ? "text-yellow-600"
+                        ? "text-muted-foreground"
                         : activity.type === "error"
-                        ? "text-red-600"
-                        : "text-green-600"
+                        ? "text-destructive"
+                        : "text-foreground"
                     }`}
                   />
                   <div className="flex-1">

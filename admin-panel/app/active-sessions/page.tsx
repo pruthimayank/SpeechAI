@@ -143,22 +143,22 @@ export default function ActiveSessionsPage() {
   const getStatusColor = (status: string) => {
     switch (status) {
       case "active":
-        return "bg-green-500";
+        return "bg-foreground";
       case "high-usage":
-        return "bg-orange-500";
+        return "bg-muted-foreground";
       case "expired":
-        return "bg-red-500";
+        return "bg-destructive";
       default:
-        return "bg-gray-500";
+        return "bg-muted";
     }
   };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "active":
-        return <Badge className="bg-green-500">Active</Badge>;
+        return <Badge variant="default">Active</Badge>;
       case "high-usage":
-        return <Badge className="bg-orange-500">High Usage</Badge>;
+        return <Badge variant="secondary">High Usage</Badge>;
       case "expired":
         return <Badge variant="destructive">Expired</Badge>;
       default:

@@ -26,8 +26,8 @@ export default function DashboardPage() {
   
   // Usage stats - to be implemented with analytics backend
   const stats = {
-    totalRequests: "Coming Soon", // Will be tracked via analytics
-    requestsLimit: userPlan?.limits?.requests_per_day || "N/A",
+    totalRequests: "Coming", // Will be tracked via analytics
+    requestsLimit: userPlan?.limits?.requests_per_day || "Soon",
     minutesProcessed: "Coming Soon", // Will be tracked via analytics
     minutesLimit: userPlan?.limits?.audio_minutes || "N/A",
     requestsToday: "Coming Soon", // Will be tracked via analytics
@@ -158,9 +158,6 @@ export default function DashboardPage() {
               <p className="text-xs text-muted-foreground mt-2">
                 Daily API call usage
               </p>
-              <p className="text-xs text-blue-600 mt-1">
-                Analytics tracking coming soon
-              </p>
             </CardContent>
           </Card>
 
@@ -173,9 +170,6 @@ export default function DashboardPage() {
               <div className="text-2xl font-bold">{stats.requestsToday}</div>
               <p className="text-xs text-muted-foreground mt-2">
                 Real-time tracking
-              </p>
-              <p className="text-xs text-blue-600 mt-1">
-                Analytics tracking coming soon
               </p>
             </CardContent>
           </Card>
@@ -205,7 +199,7 @@ export default function DashboardPage() {
                   <Card className="hover:shadow-lg transition-shadow cursor-pointer">
                     <CardContent className="flex items-center space-x-4 pt-6">
                       <div className={`p-3 rounded-lg ${service.color}`}>
-                        <Icon className="h-6 w-6 text-white" />
+                        <Icon className="h-4 w-4 text-white" />
                       </div>
                       <div>
                         <p className="font-medium">{service.name}</p>
@@ -256,127 +250,7 @@ export default function DashboardPage() {
               ))}
             </div>
           </CardContent>
-        </Card>
-
-        {/* Divider */}
-        <div className="border-t pt-8">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h2 className="text-2xl font-bold">Phone Services</h2>
-              <p className="text-muted-foreground mt-1">
-                Manage your AI phone agents and calls
-              </p>
-            </div>
-            <Button onClick={() => router.push("/phone/create-agent")} className="gap-2">
-              <Plus className="h-4 w-4" />
-              Create Agent
-            </Button>
-          </div>
-
-          {/* Phone Stats */}
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-6">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Agents</CardTitle>
-                <Phone className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{phoneStats.totalAgents}</div>
-                <p className="text-xs text-muted-foreground">
-                  {phoneStats.activeAgents} active
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Calls Today</CardTitle>
-                <PhoneCall className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{phoneStats.callsToday}</div>
-                <p className="text-xs text-muted-foreground">
-                  <TrendingUp className="inline h-3 w-3 mr-1" />
-                  +12% from yesterday
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Avg Duration</CardTitle>
-                <Clock className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">
-                  {Math.floor(phoneStats.avgDuration / 60)}:{(phoneStats.avgDuration % 60).toString().padStart(2, "0")}
-                </div>
-                <p className="text-xs text-muted-foreground">Per call</p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Success Rate</CardTitle>
-                <CheckCircle className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{phoneStats.successRate}%</div>
-                <p className="text-xs text-muted-foreground">
-                  Call completion rate
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Active Agents */}
-          <div className="mb-6">
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-xl font-semibold">Your AI Agents</h3>
-              <Button 
-                variant="outline" 
-                onClick={() => router.push("/phone/create-agent")}
-              >
-                View All
-              </Button>
-            </div>
-            
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {agents.map((agent) => (
-                <AgentCard
-                  key={agent.id}
-                  agent={agent}
-                  onEdit={(id) => router.push(`/phone/agent/${id}`)}
-                  onDelete={(id) => console.log("Delete agent:", id)}
-                  onToggleStatus={(id) => console.log("Toggle status:", id)}
-                />
-              ))}
-            </div>
-          </div>
-
-          {/* Recent Calls */}
-          <div>
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-xl font-semibold">Recent Calls</h3>
-              <Button 
-                variant="outline"
-                onClick={() => router.push("/phone/call-history")}
-              >
-                View All
-              </Button>
-            </div>
-            
-            <div className="space-y-3">
-              {recentCalls.map((call) => (
-                <CallHistoryItem
-                  key={call.id}
-                  call={call}
-                  onPlayRecording={(id) => console.log("Play recording:", id)}
-                />
-              ))}
-            </div>
-          </div>
-        </div>
+        </Card>        
       </div>
     </DashboardLayout>
   );

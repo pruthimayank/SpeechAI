@@ -43,33 +43,32 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-gradient-to-br from-primary/10 via-secondary/10 to-background">
+    <div className="flex min-h-screen bg-background">
       {/* Left Section - Branding and Features */}
-      <div className="hidden lg:flex lg:w-1/2 items-center justify-center p-8 bg-gradient-to-br from-primary to-secondary relative overflow-hidden">
-        <div className="absolute inset-0 opacity-20 bg-[url('/grid.svg')] bg-center [mask-image:linear-gradient(180deg,white,rgba(255,255,255,0))]"></div>
-        <div className="relative z-10 text-white text-center max-w-md space-y-6">
+      <div className="hidden lg:flex lg:w-1/2 items-center justify-center p-8 bg-muted relative overflow-hidden">
+        <div className="relative z-10 text-center max-w-md space-y-6">
           <div className="flex flex-col items-center">
-            <div className="h-16 w-16 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center shadow-lg mb-4">
-              <Shield className="h-9 w-9 text-white" />
+            <div className="h-16 w-16 rounded-2xl bg-primary flex items-center justify-center mb-4">
+              <Shield className="h-9 w-9 text-primary-foreground" />
             </div>
-            <h1 className="text-4xl font-bold drop-shadow-lg">SpeechAI Admin</h1>
-            <p className="text-lg mt-2 opacity-90">
+            <h1 className="text-4xl font-bold text-foreground">SpeechAI Admin</h1>
+            <p className="text-lg mt-2 text-muted-foreground">
               Your central hub for managing the SpeechAI platform.
             </p>
           </div>
 
           <div className="mt-8 space-y-4 text-left">
             <div className="flex items-center gap-3">
-              <Sparkles className="h-6 w-6 text-white/80" />
-              <p className="text-md">Powerful client & plan management</p>
+              <Shield className="h-6 w-6 text-foreground" />
+              <p className="text-md text-foreground">Powerful client & plan management</p>
             </div>
             <div className="flex items-center gap-3">
-              <BarChart className="h-6 w-6 text-white/80" />
-              <p className="text-md">Comprehensive analytics & insights</p>
+              <BarChart className="h-6 w-6 text-foreground" />
+              <p className="text-md text-foreground">Comprehensive analytics & insights</p>
             </div>
             <div className="flex items-center gap-3">
-              <Users className="h-6 w-6 text-white/80" />
-              <p className="text-md">Seamless service & voice model control</p>
+              <Users className="h-6 w-6 text-foreground" />
+              <p className="text-md text-foreground">Seamless service control</p>
             </div>
           </div>
         </div>
@@ -80,8 +79,8 @@ export default function LoginPage() {
         <Card className="w-full max-w-md shadow-xl">
           <CardHeader className="text-center space-y-2">
             <div className="lg:hidden flex flex-col items-center mb-4">
-              <div className="h-12 w-12 rounded-lg bg-gradient-to-br from-primary to-secondary flex items-center justify-center shadow-md mb-2">
-                <Shield className="h-6 w-6 text-white" />
+              <div className="h-12 w-12 rounded-lg bg-primary flex items-center justify-center mb-2">
+                <Shield className="h-6 w-6 text-primary-foreground" />
               </div>
               <CardTitle className="text-2xl font-bold">SpeechAI Admin</CardTitle>
             </div>
