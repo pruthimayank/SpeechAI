@@ -215,3 +215,33 @@ class SpeechToGenTextAPI(APIView):
             return Response({"response": response}, status=200)
         except Exception as e:
             return Response({"error": str(e)}, status=500)
+
+# ----- SPEECH TO GEN SPEECH -----
+class SpeechToGenSpeechAPI(APIView):
+    def post(self, request):
+        client, error = get_client_from_header(request)
+        if error:
+            return error
+        request.client = client
+
+        file = request.FILES.get("audio")
+        if not file:
+            return Response({"error": "audio file is required"}, status=400)
+
+        system_role = request.data.get("system_role")
+        if not system_role:
+            return Response({"error": "system_role is required"}, status=400)
+
+        # system_role = (
+        #     "You are an angry, nonchalant assistant,"
+        #     "who can use intense, frustrated, sarcastic, and humorous language."
+        #     "You can include curse-like expressions like 'fuck' or 'heck' or 'damn'."
+        # )
+
+        try:
+            transcript = generate_speech_to_text(file)
+            response = generate_text_to_text(transcript, system_role)
+            audio_data = generate_text_to_speech(response, "Thunder-PlayAI")
+            return Response({"audio": f"data:audio/wav;base64,{audio_data['audio_base64']}", "response": response}, status=200)
+        except Exception as e:
+            return Response({"error": str(e)}, status=500)

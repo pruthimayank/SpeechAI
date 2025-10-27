@@ -35,12 +35,14 @@ class TokenAuthMiddleware:
                         return JsonResponse({'error': 'Client token expired'}, status=403)
                     request.client = client
                     
-                    # add client's API key to request headers
-                    if client.api_key and request.path.startswith('/api/modules/'):
+                    # add client's API key to request headers automatically (will change in future)
+                    if client.api_key:
                         request.META['X-API-KEY'] = client.api_key
-                    else:
-                        return JsonResponse({'error': 'API KEY not found'}, status=403)
-                        
+                    # if request.path.startswith('/api/modules/'):
+                    #     if not request.META['X-API-KEY']:
+                    #         return JsonResponse({'error': 'Missing API KEY'}, status=403)
+                    #     if request.client.api_key != request.META['X-API-KEY']:
+                    #         return JsonResponse({'error': 'API KEY mismatch'}, status=403)
                 except CustomClient.DoesNotExist:
                     return JsonResponse({'error': 'Invalid auth token'}, status=403)
 

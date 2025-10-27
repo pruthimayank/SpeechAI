@@ -5,7 +5,7 @@ from .serializers import SubscriptionPlanSerializer
 
 class PlanAPI(APIView):
     def get(self, request, pk=None):
-        if not getattr(request, 'admin', None) or not getattr(request, 'client', None):
+        if not getattr(request, 'admin', None):
             return Response({"error": "Unauthorized"}, status=403)
         if pk:
             try:

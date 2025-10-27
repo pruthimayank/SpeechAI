@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Upload, Play, Pause, Download, FileAudio, Sparkles, RefreshCw, Mic, Loader2 } from "lucide-react";
 import { useDropzone } from "react-dropzone";
+import { speechToGenSpeech } from "@/lib/aiModulesApi";
 import { useClientAuth } from "@/hooks/useClientAuth";
 
 export default function SpeechToSpeechPage() {
@@ -28,6 +29,7 @@ export default function SpeechToSpeechPage() {
   const [customVoiceFile, setCustomVoiceFile] = useState<File | null>(null);
   const [savedCustomVoices, setSavedCustomVoices] = useState<any[]>([]);
   const [error, setError] = useState("");
+  const audioRef = useRef<HTMLAudioElement>(null);
 
   useEffect(() => {
     // Load saved custom voices from localStorage
@@ -52,6 +54,17 @@ export default function SpeechToSpeechPage() {
     multiple: false,
   });
 
+  const togglePlayPause = () => {
+    if (audioRef.current) {
+      if (isPlaying) {
+        audioRef.current.pause();
+      } else {
+        audioRef.current.play();
+      }
+      setIsPlaying(!isPlaying);
+    }
+  };
+  
   const handleTransform = async () => {
     if (!sourceFile) return;
 
@@ -59,10 +72,8 @@ export default function SpeechToSpeechPage() {
     setError("");
     
     try {
-      // TODO: Implement speech-to-speech API call when backend is ready
-      // For now, show a "coming soon" message
-      setError("Speech-to-Speech transformation is coming soon! The backend API is not yet implemented.");
-      setTransformedAudioUrl("");
+      const response = await speechToGenSpeech(sourceFile, role);
+      setTransformedAudioUrl(response.audio);
     } catch (error: any) {
       console.error("Transformation error:", error);
       setError(error.message || "Unable to transform speech. Please try again.");
@@ -372,7 +383,7 @@ export default function SpeechToSpeechPage() {
                   <Button
                     variant="outline"
                     size="icon"
-                    onClick={() => setIsPlaying(!isPlaying)}
+                    onClick={togglePlayPause}
                   >
                     {isPlaying ? (
                       <Pause className="h-4 w-4" />
@@ -391,7 +402,7 @@ export default function SpeechToSpeechPage() {
                   </div>
                   <span className="text-sm text-muted-foreground">0:00 / 2:45</span>
                 </div>
-
+                <audio ref={audioRef} src={transformedAudioUrl} className="hidden" />
                 <div className="flex gap-2">
                   <Button variant="outline" onClick={handleDownload} className="gap-2">
                     <Download className="h-4 w-4" />

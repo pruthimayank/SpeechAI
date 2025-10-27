@@ -48,7 +48,7 @@ export interface TextToTextResponse {
 export async function textToText(
   data: TextToTextRequest
 ): Promise<TextToTextResponse> {
-  const response = await fetch(`${API_BASE_URL}/api/modules/text-to-text/`, {
+  const response = await fetch(`${API_BASE_URL}/api/modules/prompt/text-to-text/`, {
     method: "POST",
     headers: getAuthHeaders(),
     body: JSON.stringify(data),
@@ -79,7 +79,7 @@ export interface TextToSpeechResponse {
 export async function textToSpeech(
   data: TextToSpeechRequest
 ): Promise<TextToSpeechResponse> {
-  const response = await fetch(`${API_BASE_URL}/api/modules/text-to-speech/`, {
+  const response = await fetch(`${API_BASE_URL}/api/modules/prompt/text-to-speech/`, {
     method: "POST",
     headers: getAuthHeaders(),
     body: JSON.stringify(data),
@@ -113,7 +113,7 @@ export async function textToGenSpeech(
   data: TextToGenSpeechRequest
 ): Promise<TextToGenSpeechResponse> {
   const response = await fetch(
-    `${API_BASE_URL}/api/modules/text-to-gen-speech/`,
+    `${API_BASE_URL}/api/modules/prompt/text-to-gen-speech/`,
     {
       method: "POST",
       headers: getAuthHeaders(),
@@ -143,7 +143,7 @@ export async function speechToText(audioFile: File): Promise<SpeechToTextRespons
   const formData = new FormData();
   formData.append("audio", audioFile);
 
-  const response = await fetch(`${API_BASE_URL}/api/modules/speech-to-text/`, {
+  const response = await fetch(`${API_BASE_URL}/api/modules/prompt/speech-to-text/`, {
     method: "POST",
     headers: getAuthHeadersForUpload(),
     body: formData,
@@ -180,7 +180,7 @@ export async function speechToGenText(
   formData.append("system_role", systemRole);
 
   const response = await fetch(
-    `${API_BASE_URL}/api/modules/speech-to-gen-text/`,
+    `${API_BASE_URL}/api/modules/prompt/speech-to-gen-text/`,
     {
       method: "POST",
       headers: getAuthHeadersForUpload(),
@@ -196,3 +196,42 @@ export async function speechToGenText(
   return response.json();
 }
 
+// ==================== SPEECH TO GENERATED SPEECH ====================
+
+export interface SpeechToGenSpeechRequest {
+  system_role: string;
+}
+
+export interface SpeechToGenSpeechResponse {
+  audio: string; // Base64 encoded audio with data URI
+  response: string;
+}
+
+/**
+ * Convert speech to text and generate AI response and convert to speech  
+ * Backend automatically adds API key based on auth token
+ */
+export async function speechToGenSpeech(
+  audioFile: File,
+  systemRole: string
+): Promise<SpeechToGenSpeechResponse> {
+  const formData = new FormData();
+  formData.append("audio", audioFile);
+  formData.append("system_role", systemRole);
+  
+  const response = await fetch(
+    `${API_BASE_URL}/api/modules/prompt/speech-to-gen-speech/`,
+    {
+      method: "POST",
+      headers: getAuthHeadersForUpload(),
+      body: formData,
+    }
+  );
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.error || "Speech-to-gen-speech conversion failed");
+  }
+
+  return response.json();
+}
