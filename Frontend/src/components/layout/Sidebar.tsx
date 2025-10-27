@@ -24,10 +24,10 @@ import { isLoggedIn } from "@/lib/rateLimiter";
 
 const navigation = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, requiresAuth: true },
-  { name: "Home", href: "/", icon: Home, requiresAuth: false },
+  // { name: "Home", href: "/", icon: Home, requiresAuth: false },
   {
-    name: "Services",
-    icon: Radio,
+    name: "Prompt Services",
+    icon: MessageSquare,
     requiresAuth: false,
     children: [
       { name: "Text to Text", href: "/services/text-to-text", icon: FileText, requiresAuth: false },
@@ -44,6 +44,15 @@ const navigation = [
         icon: Radio,
         requiresAuth: false,
       },
+    ],
+  },
+  {
+    name: "Live Services",
+    icon: Radio,
+    requiresAuth: true,
+    children: [
+      { name: "Live Text Session", href: "/services/", icon: MessageSquare, requiresAuth: true },
+      { name: "Live Voice Session", href: "/services/", icon: Mic, requiresAuth: true },
     ],
   },
   {

@@ -47,14 +47,23 @@ export default function BillingPage() {
   };
 
   // Helper function to get limit features from limits object
+  const capitalizeWords = (str: string) =>
+    str
+      .split(" ")
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" ");
+  
   const getLimitFeatures = (limits: Record<string, any>) => {
-    const limitMap: Record<string, string> = {
-      requests_per_day: "requests per day",
-      audio_minutes: "audio minutes",
-    };
-    return Object.entries(limits).map(([key, value]) => 
-      `${value} ${limitMap[key] || key}`
-    );
+    return Object.entries(limits).flatMap(([module, moduleLimits]) => {
+      const formattedModule = capitalizeWords(module.replace(/[_-]/g, " "));
+      return [
+        `${formattedModule}:`,
+        ...Object.entries(moduleLimits).map(([key, value]) => {
+          const formattedKey = capitalizeWords(key.replace(/[_-]/g, " "));
+          return `${formattedKey}: ${value}`;
+        })
+      ];
+    });
   };
 
   // Show loading state
@@ -112,20 +121,39 @@ export default function BillingPage() {
                 
                 {/* Plan Features */}
                 <div className="pt-4 border-t">
-                  <p className="text-sm font-semibold mb-2">Your Plan Includes:</p>
+                  <p className="text-sm font-semibold mb-4">Your Plan Includes:</p>
                   <div className="grid gap-2">
+                    <p className="text-xs font-semibold text-muted-foreground">
+                      MODULES
+                    </p>
                     {getModuleFeatures(clientSubscription.modules || []).map((feature, idx) => (
                       <div key={idx} className="flex items-center gap-2">
                         <Check className="h-4 w-4 text-primary" />
                         <span className="text-sm">{feature}</span>
                       </div>
                     ))}
-                    {getLimitFeatures(clientSubscription.limits || {}).map((limit, idx) => (
-                      <div key={idx} className="flex items-center gap-2">
-                        <Check className="h-4 w-4 text-primary" />
-                        <span className="text-sm">{limit}</span>
-                      </div>
-                    ))}
+                    <div className="mt-4">
+                      <p className="text-xs font-semibold text-muted-foreground mb-2">
+                        LIMITS
+                      </p>
+
+                      {getLimitFeatures(clientSubscription.limits || {}).map((limit, idx) => {
+                        const isModuleHeader = limit.endsWith(":");
+
+                        return (
+                          <div
+                            key={idx}
+                            className={`flex items-start gap-2 ${isModuleHeader ? "mt-2 mb-1" : "mb-2"}`}
+                          >
+                            {/* Only show check icon for individual limits, not module headers */}
+                            {!isModuleHeader && <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />}
+                            <span className={`text-sm ${isModuleHeader ? "font-semibold" : "text-gray-400"}`}>
+                              {limit}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -198,13 +226,19 @@ export default function BillingPage() {
                             <p className="text-xs font-semibold text-muted-foreground mb-2">
                               LIMITS
                             </p>
-                            <ul className="space-y-2">
-                              {limitFeatures.map((limit, idx) => (
-                                <li key={idx} className="flex items-start gap-2">
-                                  <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                                  <span className="text-sm">{limit}</span>
-                                </li>
-                              ))}
+                            <ul>
+                              {limitFeatures.map((limit, idx) => {
+                                const isModuleHeader = limit.endsWith(":");
+                                return (
+                                  <li
+                                    key={idx}
+                                    className={`flex items-start gap-2 ${isModuleHeader ? "mb-1 mt-2" : "mb-2"}`}
+                                  >
+                                    {isModuleHeader ? "" : <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />}
+                                    <span className={`text-sm ${isModuleHeader ? "": "text-gray-400"} `}>{limit}</span>
+                                  </li>
+                                );
+                              })}
                             </ul>
                           </div>
                         )}
