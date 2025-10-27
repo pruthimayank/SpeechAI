@@ -5,16 +5,6 @@ import { Sparkles, Rocket, DollarSign, Globe, Palette, Shield } from "lucide-rea
 
 const features = [
   {
-    icon: Sparkles,
-    title: "Instant Access",
-    description: "No signup required - Start using immediately",
-  },
-  {
-    icon: Rocket,
-    title: "High Quality",
-    description: "Powered by state-of-the-art neural AI models",
-  },
-  {
     icon: DollarSign,
     title: "Flexible Pricing",
     description: "Free tier available - Upgrade when you need",
@@ -28,12 +18,7 @@ const features = [
     icon: Palette,
     title: "Custom Voices",
     description: "Clone and use your own voice (Pro)",
-  },
-  {
-    icon: Shield,
-    title: "Secure & Private",
-    description: "Your data is encrypted and never shared",
-  },
+  }
 ];
 
 export function FeaturesSection() {
@@ -41,9 +26,6 @@ export function FeaturesSection() {
     <div>
       <div className="mb-8 text-center">
         <h2 className="mb-2 text-3xl font-bold">Why SpeechAI?</h2>
-        <p className="text-muted-foreground">
-          Everything you need for AI-powered speech and text conversion
-        </p>
       </div>
       
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">

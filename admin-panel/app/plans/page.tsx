@@ -215,13 +215,12 @@ export default function PlansPage() {
   };
 
   const getPlanColor = (index: number) => {
+    // Simple gray variations for minimal design
     const colors = [
-      "from-gray-400 to-gray-500",
-      "from-primary to-secondary",
-      "from-purple-500 to-pink-500",
-      "from-orange-500 to-red-500",
-      "from-green-500 to-teal-500",
-      "from-blue-500 to-cyan-500",
+      "bg-muted",
+      "bg-primary",
+      "bg-secondary",
+      "bg-accent",
     ];
     return colors[index % colors.length];
   };
@@ -296,7 +295,7 @@ export default function PlansPage() {
                     </div>
                   )}
                   <CardHeader>
-                    <div className={`h-12 w-12 rounded-xl bg-gradient-to-br ${getPlanColor(index)} flex items-center justify-center text-white mb-3`}>
+                    <div className={`h-12 w-12 rounded-xl ${getPlanColor(index)} flex items-center justify-center ${index === 1 ? 'text-primary-foreground' : 'text-foreground'} mb-3`}>
                       <CreditCard className="h-6 w-6" />
                     </div>
                     <CardTitle className="text-2xl">{plan.name}</CardTitle>

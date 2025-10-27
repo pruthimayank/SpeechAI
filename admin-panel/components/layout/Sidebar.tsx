@@ -32,11 +32,11 @@ export function Sidebar() {
       {/* Logo */}
       <div className="flex h-16 items-center px-6 border-b">
         <Link href="/dashboard" className="flex items-center space-x-2">
-          <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-primary to-secondary flex items-center justify-center shadow-md">
-            <Shield className="h-5 w-5 text-white" />
+          <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center">
+            <Shield className="h-5 w-5 text-primary-foreground" />
           </div>
           <div>
-            <span className="text-xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+            <span className="text-xl font-bold text-foreground">
               SpeechAI
             </span>
             <span className="block text-[10px] text-muted-foreground -mt-1">
@@ -59,7 +59,7 @@ export function Sidebar() {
               className={cn(
                 "flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200",
                 isActive
-                  ? "bg-gradient-to-r from-primary to-secondary text-white shadow-lg shadow-primary/20"
+                  ? "bg-primary text-primary-foreground"
                   : "text-foreground hover:bg-accent hover:text-accent-foreground"
               )}
             >

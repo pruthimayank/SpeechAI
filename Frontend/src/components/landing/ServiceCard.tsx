@@ -24,12 +24,9 @@ export function ServiceCard({ title, description, icon: Icon, link, gradient }: 
       
       <CardHeader>
         <div className="flex items-center justify-between">
-          <div className={`flex h-12 w-12 items-center justify-center rounded-lg bg-gradient-to-br ${gradient}`}>
-            <Icon className="h-6 w-6 text-white" />
+          <div className={`flex h-6 w-6 items-center justify-center rounded-lg bg-gradient-to-br ${gradient}`}>
+            <Icon className="h-4 w-4 text-white" />
           </div>
-          <Badge variant="secondary" className="bg-green-500/10 text-green-700 dark:text-green-400">
-            FREE
-          </Badge>
         </div>
         <CardTitle className="mt-4">{title}</CardTitle>
       </CardHeader>

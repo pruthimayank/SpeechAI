@@ -22,28 +22,28 @@ export default function ServicesPage() {
       status: "operational",
       uptime: "99.9%",
       icon: Mic,
-      color: "from-blue-500 to-blue-600",
+      color: "bg-primary",
     },
     {
       name: "Speech-to-Text",
       status: "operational",
       uptime: "99.8%",
       icon: MessageSquare,
-      color: "from-green-500 to-green-600",
+      color: "bg-muted",
     },
     {
       name: "Speech-to-Speech",
       status: "operational",
       uptime: "99.7%",
       icon: Radio,
-      color: "from-purple-500 to-purple-600",
+      color: "bg-secondary",
     },
     {
       name: "Text-to-Text",
       status: "operational",
       uptime: "99.9%",
       icon: FileText,
-      color: "from-orange-500 to-orange-600",
+      color: "bg-accent",
     },
   ];
 
@@ -63,13 +63,13 @@ export default function ServicesPage() {
             return (
               <Card key={service.name}>
                 <CardHeader>
-                  <div className={`h-12 w-12 rounded-xl bg-gradient-to-br ${service.color} flex items-center justify-center text-white mb-3`}>
+                  <div className={`h-12 w-12 rounded-xl ${service.color} flex items-center justify-center ${service.color === 'bg-primary' ? 'text-primary-foreground' : 'text-foreground'} mb-3`}>
                     <Icon className="h-6 w-6" />
                   </div>
                   <CardTitle className="text-lg">{service.name}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <Badge className="bg-green-500 mb-2">{service.status}</Badge>
+                  <Badge variant="outline" className="mb-2">{service.status}</Badge>
                   <p className="text-sm text-muted-foreground">
                     Uptime: {service.uptime}
                   </p>

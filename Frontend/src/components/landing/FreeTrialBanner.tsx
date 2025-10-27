@@ -63,33 +63,21 @@ export function FreeTrialBanner() {
   }
 
   return (
-    <Card className="border-yellow-200 dark:border-yellow-900 bg-yellow-50 dark:bg-yellow-950/20">
-      <CardContent className="p-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-yellow-500/10">
-              <Zap className="h-5 w-5 text-yellow-600 dark:text-yellow-400" />
-            </div>
-            <div>
-              <p className="font-semibold text-yellow-900 dark:text-yellow-100">
-                ⚡ FREE TRIAL ACTIVE
-              </p>
-              <p className="text-sm text-yellow-700 dark:text-yellow-300">
-                You have <strong>{remaining}</strong> free conversion{remaining !== 1 ? "s" : ""} left today!
-              </p>
-            </div>
-          </div>
-          <Button
-            variant="outline"
-            onClick={() => router.push("/signup")}
-            className="gap-2 border-yellow-600 text-yellow-900 hover:bg-yellow-100 dark:text-yellow-100 dark:hover:bg-yellow-900/20"
-          >
-            Sign up for unlimited
-            <ArrowRight className="h-4 w-4" />
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+    // <Card className="border-yellow-200 dark:border-yellow-900 bg-yellow-50 dark:bg-yellow-950/20">
+    //   <CardContent className="p-4">
+    //     <div className="flex items-center justify-between">
+    //       <Button
+    //         variant="outline"
+    //         onClick={() => router.push("/signup")}
+    //         className="gap-2 border-yellow-600 text-yellow-900 hover:bg-yellow-100 dark:text-yellow-100 dark:hover:bg-yellow-900/20"
+    //       >
+    //         Sign up for unlimited
+    //         <ArrowRight className="h-4 w-4" />
+    //       </Button>
+    //     </div>
+    //   </CardContent>
+    // </Card>
+    null
   );
 }
 

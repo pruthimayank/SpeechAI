@@ -58,8 +58,8 @@ export function Navbar({ admin }: NavbarProps) {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="flex items-center gap-2">
-                <Avatar className="h-8 w-8 border-2 border-primary">
-                  <AvatarFallback className="bg-gradient-to-br from-primary to-secondary text-white">
+                <Avatar className="h-8 w-8 border border-border">
+                  <AvatarFallback className="bg-primary text-primary-foreground">
                     {admin?.name ? admin.name.charAt(0).toUpperCase() : "A"}
                   </AvatarFallback>
                 </Avatar>

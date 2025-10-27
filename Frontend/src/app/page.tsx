@@ -48,12 +48,7 @@ export default function Home() {
             
             {/* Quick Start - Services */}
             <div id="services">
-              <div className="mb-6 text-center">
-                <h2 className="mb-2 text-3xl font-bold">Quick Start - Try Our Services</h2>
-                <p className="text-muted-foreground">
-                  Click any service to start converting instantly - No signup required!
-                </p>
-              </div>
+              
               
               <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
                 <ServiceCard
