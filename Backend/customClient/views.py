@@ -149,14 +149,3 @@ class GetUsageAPI(APIView):
             'modules_enabled': client.subscription_plan.modules if client.subscription_plan else [],
             'usage': usage,
         }, status=200)
-
-
-class ResetUsageAPI(APIView):
-    def post(self, request):
-        if not getattr(request, 'client', None):
-            return Response({"error": "Unauthorized"}, status=403)
-
-        today = datetime.utcnow().strftime('%Y-%m-%d')
-        client.usage = { 'last_reset': today, 'modules': {} }
-        client.save(update_fields=['usage'])
-        return Response({"success": True, "usage": client.usage}, status=200)
