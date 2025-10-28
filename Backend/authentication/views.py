@@ -53,7 +53,7 @@ class AdminLoginAPI(APIView):
             return Response({'error': 'User does not exists'}, status=403)
 
         token = user.generate_token()
-        admin_data = AdminSerializer(user).data if hasattr(user, 'id') else {'username': username}
+        admin_data = AdminSerializer(user).data if hasattr(user, 'id') else {'username': ENV_ADMIN_USERNAME}
 
         return Response({'token': token, 'admin': admin_data}, status=200)
 

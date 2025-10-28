@@ -179,3 +179,31 @@ class GetSessionInfoAPI(APIView):
             }, status=200)
         except CustomSession.DoesNotExist:
             return Response({'error': 'Session not found'}, status=404)
+
+class SwitchPlanAPI(APIView):
+    def post(self, request):
+        client = getattr(request, 'client', None)
+        if not client:
+            return Response({"error": "Unauthorized"}, status=403)
+        
+        plan_id = request.data.get("plan_id")
+        if not plan_id:
+            return Response({"error": "plan_id is required"}, status=400)
+
+        try:
+            new_plan = SubscriptionPlan.objects.get(pk=plan_id)
+        except SubscriptionPlan.DoesNotExist:
+            return Response({"error": "Subscription plan not found"}, status=404)
+
+        # Optional: check if switching plan is allowed
+
+        client.subscription_plan = new_plan
+        client.save(update_fields=['subscription_plan'])
+
+        return Response({
+            "message": "Subscription plan switched successfully.",
+            "client_id": client.id,
+            "new_plan": new_plan.name,
+            "limits": getattr(new_plan, 'limits', {}),
+            "modules_enabled": getattr(new_plan, 'modules', []),
+        }, status=200)

@@ -33,4 +33,4 @@ class SubscriptionPlan(models.Model):
     active = models.BooleanField(default=True)
 
     def __str__(self):
-        return self.name
+        return f"{self.id} : {self.name}"
