@@ -10,8 +10,8 @@ class TokenAuthMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        # Skip login endpoints
-        if request.path.startswith('/api/auth/admin-login/') or request.path.startswith('/api/auth/client-login/'):
+        # Skip login or signup endpoints
+        if request.path.startswith('/api/auth/admin-login/') or request.path.startswith('/api/auth/client-login/') or request.path.startswith('/api/auth/client-signup/'):
             return self.get_response(request)
 
         request.admin = None

@@ -216,6 +216,25 @@ class SpeechToGenTextAPI(APIView):
         except Exception as e:
             return Response({"error": str(e)}, status=500)
 
+# ----- SPEECH TO SPEECH -----
+class SpeechToSpeechAPI(APIView):
+    def post(self, request):
+        client, error = get_client_from_header(request)
+        if error:
+            return error
+        request.client = client
+
+        file = request.FILES.get("audio")
+        if not file:
+            return Response({"error": "audio file is required"}, status=400)
+            
+        try:
+            transcript = generate_speech_to_text(file)
+            audio_data = generate_text_to_speech(transcript, "Thunder-PlayAI")
+            return Response({"audio": f"data:audio/wav;base64,{audio_data['audio_base64']}", "transcript": transcript}, status=200)
+        except Exception as e:
+            return Response({"error": str(e)}, status=500)
+
 # ----- SPEECH TO GEN SPEECH -----
 class SpeechToGenSpeechAPI(APIView):
     def post(self, request):

@@ -3,7 +3,7 @@ import secrets, time
 
 class CustomClient(models.Model):
     name = models.CharField(max_length=150)
-    username = models.CharField(max_length=256)
+    username = models.CharField(max_length=256, unique=True)
     email = models.EmailField(unique=True)
     password = models.CharField(max_length=128)
     api_key = models.CharField(max_length=64, unique=True, blank=True, null=True)
