@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle, X } from "lucide-react";
+import { X } from "lucide-react";
 
 interface ToastProps {
   message: string;
@@ -23,8 +23,7 @@ export function Toast({ message, show, onClose }: ToastProps) {
 
   return (
     <div className="fixed top-4 right-4 z-50 animate-in slide-in-from-top-2">
-      <div className="bg-green-600 text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 min-w-[300px]">
-        <CheckCircle className="h-5 w-5 flex-shrink-0" />
+      <div className="bg-gray-600 text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 min-w-[300px]">
         <p className="flex-1 text-sm font-medium">{message}</p>
         <button
           onClick={onClose}

@@ -10,8 +10,8 @@ class TokenAuthMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        # Skip login endpoints
-        if request.path.startswith('/api/auth/admin-login/') or request.path.startswith('/api/auth/client-login/'):
+        # Skip login or signup endpoints
+        if request.path.startswith('/api/auth/admin-login/') or request.path.startswith('/api/auth/client-login/') or request.path.startswith('/api/auth/client-signup/'):
             return self.get_response(request)
 
         request.admin = None
@@ -35,8 +35,16 @@ class TokenAuthMiddleware:
                         return JsonResponse({'error': 'Client token expired'}, status=403)
                     request.client = client
                     
-                    # API key is now sent from frontend in X-API-KEY header
-                    # No automatic injection - frontend sends it directly
+                    # add client's API key to request headers automatically (will change in future)
+                    # if client.api_key:
+                    #     request.META['X-API-KEY'] = client.api_key
+
+                    # if request.path.startswith('/api/modules/'):
+                    #     if not request.META['X-API-KEY']:
+                    #         return JsonResponse({'error': 'Missing API KEY'}, status=403)
+                    #     if request.client.api_key != request.META['X-API-KEY']:
+                    #         return JsonResponse({'error': 'API KEY mismatch'}, status=403)
+                    
                 except CustomClient.DoesNotExist:
                     return JsonResponse({'error': 'Invalid auth token'}, status=403)
 

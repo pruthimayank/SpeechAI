@@ -550,10 +550,15 @@ export default function ClientsPage() {
                   <div>
                     <Label className="text-muted-foreground">Limits</Label>
                     <div className="text-sm mt-1">
-                      {Object.entries(selectedClient.subscription_plan.limits).map(([key, value]) => (
-                        <div key={key} className="flex justify-between">
-                          <span className="text-muted-foreground">{key}:</span>
-                          <span>{value}</span>
+                      {Object.entries((selectedClient.subscription_plan.limits as any)?.per_module || {}).map(([mod, vals]: any) => (
+                        <div key={mod} className="mb-2">
+                          <div className="font-semibold">{String(mod).replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</div>
+                          {Object.entries(vals || {}).map(([k, v]) => (
+                            <div key={k} className="flex justify-between">
+                              <span className="text-muted-foreground">{String(k).replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}:</span>
+                              <span>{String(v)}</span>
+                            </div>
+                          ))}
                         </div>
                       ))}
                     </div>
