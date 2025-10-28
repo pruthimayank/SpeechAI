@@ -1,4 +1,5 @@
 from django.http import JsonResponse
+from .models import CustomSession
 from customAdmin.models import CustomAdmin
 from customClient.models import CustomClient
 from datetime import datetime, timedelta
@@ -33,6 +34,16 @@ class TokenAuthMiddleware:
                     client = CustomClient.objects.get(auth_token=token)
                     if self._is_token_expired(token):
                         return JsonResponse({'error': 'Client token expired'}, status=403)
+                    
+                    # Update session usage tracking
+                    try:
+                        session = CustomSession.objects.get(auth_token=token)
+                        if session.is_valid():
+                            session.requests_count += 1
+                            session.save(update_fields=['requests_count', 'last_request_at'])
+                    except CustomSession.DoesNotExist:
+                        pass  # Session not found, proceed anyway
+                    
                     request.client = client
                     
                     # add client's API key to request headers automatically (will change in future)

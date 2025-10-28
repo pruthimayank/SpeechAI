@@ -1,9 +1,11 @@
+from django.utils import timezone
 from rest_framework.views import APIView
 from rest_framework.response import Response
+from authentication.models import CustomSession
 from .models import CustomClient
 from .serializers import ClientSerializer
 from customAdmin.models import SubscriptionPlan
-from datetime import datetime
+from datetime import datetime, timedelta
 
 class ClientAPI(APIView):
     """
@@ -149,3 +151,31 @@ class GetUsageAPI(APIView):
             'modules_enabled': client.subscription_plan.modules if client.subscription_plan else [],
             'usage': usage,
         }, status=200)
+
+
+class GetSessionInfoAPI(APIView):
+    def get(self, request):
+        client = getattr(request, 'client', None)
+        if not client:
+            return Response({'error': 'Unauthorized'}, status=403)
+
+        try:
+            session = CustomSession.objects.get(auth_token=client.auth_token)
+
+            def fmt(dt):
+                if not dt:
+                    return None
+                local_dt = timezone.localtime(dt)
+                return local_dt.strftime('%Y-%m-%d %H:%M:%S %Z')
+
+            return Response({
+                'client': ClientSerializer(client).data,
+                'session_id': session.id,
+                'created_at': fmt(session.created_at),
+                'expires_at': fmt(session.expires_at),
+                'requests_count': session.requests_count,
+                'last_request_at': fmt(session.last_request_at),
+                'is_valid': session.is_valid(),
+            }, status=200)
+        except CustomSession.DoesNotExist:
+            return Response({'error': 'Session not found'}, status=404)

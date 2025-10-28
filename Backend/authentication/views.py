@@ -1,13 +1,14 @@
 import os
 from rest_framework.views import APIView
 from rest_framework.response import Response
+from .models import CustomSession
+from .serializers import VerifyAdminTokenSerializer, VerifyClientTokenSerializer
 from customAdmin.models import CustomAdmin, SubscriptionPlan
 from customAdmin.serializers import AdminSerializer
 from customClient.models import CustomClient
 from customClient.serializers import ClientSerializer
-from .serializers import VerifyAdminTokenSerializer, VerifyClientTokenSerializer
 from backend.settings import SUPERADMIN_USERNAME, SUPERADMIN_PASSWORD, SUPERADMIN_EMAIL
-from datetime import datetime
+from datetime import datetime, timedelta
 
 # ----- Admin token verify -----
 class VerifyAdminTokenAPI(APIView):
@@ -86,6 +87,19 @@ class ClientLoginAPI(APIView):
             return Response({'error': 'Invalid credentials'}, status=403)
 
         token = client.generate_token()
+
+        # Create or update session
+        expires_at = datetime.utcnow() + timedelta(hours=2)
+        session, created = CustomSession.objects.update_or_create(
+            auth_token=token,
+            defaults={
+                'client': client,
+                'api_key': client.api_key or '',
+                'expires_at': expires_at,
+                'requests_count': 0
+            }
+        )
+
         client_data = ClientSerializer(client).data
 
         return Response({'token': token, 'client': client_data, 'api_key': client.api_key}, status=200)
