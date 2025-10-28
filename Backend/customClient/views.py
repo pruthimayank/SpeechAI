@@ -3,6 +3,7 @@ from rest_framework.response import Response
 from .models import CustomClient
 from .serializers import ClientSerializer
 from customAdmin.models import SubscriptionPlan
+from datetime import datetime
 
 class ClientAPI(APIView):
     """
@@ -58,6 +59,8 @@ class ClientAPI(APIView):
                 subscription_plan=plan
             )
             client.generate_api_key()
+            # Initialize daily usage tracking on create
+            client.usage = { 'last_reset': datetime.utcnow().strftime('%Y-%m-%d'), 'modules': {} }
             client.save()
             return Response(ClientSerializer(client).data, status=201)
 
@@ -126,3 +129,34 @@ class ClientAPI(APIView):
             return Response({"success": "Client deleted"}, status=204)
         except CustomClient.DoesNotExist:
             return Response({"error": "Client not found"}, status=404)
+
+
+class GetUsageAPI(APIView):
+    def get(self, request):
+        if not getattr(request, 'client', None):
+            return Response({"error": "Unauthorized"}, status=403)
+            
+        usage = client.usage or {}
+        today = datetime.utcnow().strftime('%Y-%m-%d')
+        if usage.get('last_reset') != today:
+            usage = { 'last_reset': today, 'modules': {} }
+            client.usage = usage
+            client.save(update_fields=['usage'])
+
+        return Response({
+            'plan': client.subscription_plan.name if client.subscription_plan else None,
+            'limits': client.subscription_plan.limits if client.subscription_plan else {},
+            'modules_enabled': client.subscription_plan.modules if client.subscription_plan else [],
+            'usage': usage,
+        }, status=200)
+
+
+class ResetUsageAPI(APIView):
+    def post(self, request):
+        if not getattr(request, 'client', None):
+            return Response({"error": "Unauthorized"}, status=403)
+
+        today = datetime.utcnow().strftime('%Y-%m-%d')
+        client.usage = { 'last_reset': today, 'modules': {} }
+        client.save(update_fields=['usage'])
+        return Response({"success": True, "usage": client.usage}, status=200)

@@ -1,8 +1,10 @@
 import io, os, base64, ssl, certifi, httpx
+from datetime import datetime
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from groq import Groq
 from customClient.models import CustomClient
+from customAdmin.models import SubscriptionPlan
 
 # Initialize Groq client
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
@@ -18,8 +20,6 @@ client = Groq(api_key=GROQ_API_KEY, http_client=http_client)
 
 # for production
 # client = Groq(api_key=GROQ_API_KEY)
-
-# Helper Functions
 
 def get_client_from_header(request):
     if not getattr(request, 'client', None):
@@ -38,6 +38,93 @@ def get_client_from_header(request):
         return None, Response({'error': 'API key mismatch'}, status=403)
     
     return request.client, None
+
+# ----- USAGE / LIMITS HELPERS -----
+
+MODULE_KEYS = {
+    'text-to-text': 'text-to-text',
+    'text-to-speech': 'text-to-speech',
+    'text-to-gen-speech': 'text-to-gen-speech',
+    'speech-to-text': 'speech-to-text',
+    'speech-to-gen-text': 'speech-to-gen-text',
+    'speech-to-speech': 'speech-to-speech',
+    'speech-to-gen-speech': 'speech-to-gen-speech',
+}
+
+def _today_str():
+    return datetime.utcnow().strftime('%Y-%m-%d')
+
+def _reset_usage_if_needed(client: CustomClient):
+    usage = client.usage or {}
+    today = _today_str()
+    last_reset = usage.get('last_reset')
+    if last_reset != today:
+        usage['last_reset'] = today
+        usage['modules'] = {}
+        client.usage = usage
+        client.save(update_fields=['usage'])
+
+def _is_module_enabled(plan: SubscriptionPlan, module_key: str) -> bool:
+    try:
+        enabled_modules = plan.modules or []
+    except Exception:
+        enabled_modules = []
+    return module_key in enabled_modules if enabled_modules else True
+
+def _get_daily_limit(plan: SubscriptionPlan, module_key: str) -> int | None:
+    limits = plan.limits or {}
+
+    per_module = limits.get('per_module')
+    if isinstance(per_module, dict):
+        module_limits = per_module.get(module_key)
+        if isinstance(module_limits, dict):
+            daily = module_limits.get('requests_per_day')
+            if isinstance(daily, int):
+                return daily
+
+    drm = limits.get('daily_requests_per_module')
+    if isinstance(drm, dict):
+        val = drm.get(module_key)
+        if isinstance(val, int):
+            return val
+
+    dr = limits.get('daily_requests')
+    if isinstance(dr, dict):
+        val = dr.get(module_key)
+        if isinstance(val, int):
+            return val
+    if isinstance(dr, int):
+        return dr
+
+    return None
+
+def enforce_and_increment_usage(client: CustomClient, module_key: str):
+    # Ensure plan exists
+    plan = client.subscription_plan
+    if not plan:
+        raise Exception('Client has no subscription plan')
+    # Check module access
+    if not _is_module_enabled(plan, module_key):
+        raise Exception('Module not enabled for current plan')
+    # Reset usage by day
+    _reset_usage_if_needed(client)
+    # Read current count
+    usage = client.usage or {}
+    modules_usage = usage.setdefault('modules', {})
+    module_usage = modules_usage.setdefault(module_key, {})
+    requests_today = int(module_usage.get('requests_today', 0))
+    # Check limit
+    limit = _get_daily_limit(plan, module_key)
+    if limit is not None and requests_today >= int(limit):
+        raise Exception('Daily request limit reached')
+    # Increment and persist
+    module_usage['requests_today'] = requests_today + 1
+    modules_usage[module_key] = module_usage
+    usage['modules'] = modules_usage
+    client.usage = usage
+    client.save(update_fields=['usage'])
+
+# ----- MODULES HELPERS -----
 
 # requests : 30/minute and 14.4K/day
 # tokens : 6K/minute and 500K/day
@@ -99,6 +186,11 @@ class TextToTextAPI(APIView):
             return error
         request.client = client
 
+        try:
+            enforce_and_increment_usage(client, MODULE_KEYS['text-to-text'])
+        except Exception as e:
+            return Response({"error": str(e)}, status=403)
+
         prompt = request.data.get("prompt")
         if not prompt:
             return Response({"error": "Prompt is required"}, status=400)
@@ -129,6 +221,11 @@ class TextToSpeechAPI(APIView):
             return error
         request.client = client
         
+        try:
+            enforce_and_increment_usage(client, MODULE_KEYS['text-to-speech'])
+        except Exception as e:
+            return Response({"error": str(e)}, status=403)
+
         prompt = request.data.get("prompt")
         if not prompt:
             return Response({"error": "Prompt is required"}, status=400)
@@ -147,6 +244,11 @@ class TextToGenSpeechAPI(APIView):
             return error
         request.client = client
         
+        try:
+            enforce_and_increment_usage(client, MODULE_KEYS['text-to-gen-speech'])
+        except Exception as e:
+            return Response({"error": str(e)}, status=403)
+
         prompt = request.data.get("prompt")
         if not prompt:
             return Response({"error": "Prompt is required"}, status=400)
@@ -177,6 +279,11 @@ class SpeechToTextAPI(APIView):
             return error
         request.client = client
         
+        try:
+            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-text'])
+        except Exception as e:
+            return Response({"error": str(e)}, status=403)
+
         file = request.FILES.get("audio")
         if not file:
             return Response({"error": "audio file is required"}, status=400)
@@ -194,6 +301,11 @@ class SpeechToGenTextAPI(APIView):
         if error:
             return error
         request.client = client
+
+        try:
+            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-gen-text'])
+        except Exception as e:
+            return Response({"error": str(e)}, status=403)
 
         file = request.FILES.get("audio")
         if not file:
@@ -224,6 +336,11 @@ class SpeechToSpeechAPI(APIView):
             return error
         request.client = client
 
+        try:
+            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-speech'])
+        except Exception as e:
+            return Response({"error": str(e)}, status=403)
+
         file = request.FILES.get("audio")
         if not file:
             return Response({"error": "audio file is required"}, status=400)
@@ -242,6 +359,11 @@ class SpeechToGenSpeechAPI(APIView):
         if error:
             return error
         request.client = client
+
+        try:
+            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-gen-speech'])
+        except Exception as e:
+            return Response({"error": str(e)}, status=403)
 
         file = request.FILES.get("audio")
         if not file:

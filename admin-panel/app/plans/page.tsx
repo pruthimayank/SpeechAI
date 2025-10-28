@@ -25,8 +25,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Toast, useToast } from "@/components/ui/toast";
 
 export default function PlansPage() {
+  const { show: showToast, message: toastMessage, showToast: displayToast, hideToast } = useToast();
   const { admin, loading: authLoading } = useAdminAuth(true);
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [loading, setLoading] = useState(true);
@@ -43,19 +45,27 @@ export default function PlansPage() {
   const [formData, setFormData] = useState({
     name: "",
     price: "",
-    limits: {
-      requests_per_day: "",
-      audio_minutes: "",
-    },
+    perModuleLimits: {
+      "text-to-text": "",
+      "text-to-speech": "",
+      "text-to-gen-speech": "",
+      "speech-to-text": "",
+      "speech-to-gen-text": "",
+      "speech-to-speech": "",
+      "speech-to-gen-speech": "",
+    } as Record<string, string>,
     modules: [] as string[],
     active: true,
   });
 
   const availableModules = [
-    { value: "text_to_text", label: "Text to Text" },
-    { value: "audio_to_text", label: "Audio to Text (Speech-to-Text)" },
-    { value: "text_to_audio", label: "Text to Audio (Text-to-Speech)" },
-    { value: "audio_to_audio", label: "Audio to Audio" },
+    { value: "text-to-text", label: "Text to Text" },
+    { value: "speech-to-text", label: "Audio to Text (Speech-to-Text)" },
+    { value: "text-to-speech", label: "Text to Audio (Text-to-Speech)" },
+    { value: "speech-to-speech", label: "Audio to Audio" },
+    { value: "text-to-gen-speech", label: "Text to Gen Speech" },
+    { value: "speech-to-gen-text", label: "Speech to Gen Text" },
+    { value: "speech-to-gen-speech", label: "Speech to Gen Speech" },
   ];
 
   useEffect(() => {
@@ -80,13 +90,25 @@ export default function PlansPage() {
   const handleAddPlan = async () => {
     try {
       setSubmitting(true);
+      if (!formData.modules.length) {
+        displayToast("Select at least one module and set its daily limit");
+        setSubmitting(false);
+        return;
+      }
+      const per_module: Record<string, any> = {};
+      Object.entries(formData.perModuleLimits).forEach(([mod, val]) => {
+        const num = parseInt(val as string);
+        if (!isNaN(num) && num > 0) per_module[mod] = { requests_per_day: num };
+      });
+      if (Object.keys(per_module).length === 0) {
+        displayToast("Provide requests_per_day for at least one selected module");
+        setSubmitting(false);
+        return;
+      }
       const planData: CreatePlanRequest = {
         name: formData.name,
         price: parseFloat(formData.price),
-        limits: {
-          requests_per_day: parseInt(formData.limits.requests_per_day) || 0,
-          audio_minutes: parseInt(formData.limits.audio_minutes) || 0,
-        },
+        limits: { per_module },
         modules: formData.modules,
         active: formData.active,
       };
@@ -107,13 +129,25 @@ export default function PlansPage() {
     
     try {
       setSubmitting(true);
+      if (!formData.modules.length) {
+        displayToast("Select at least one module and set its daily limit");
+        setSubmitting(false);
+        return;
+      }
+      const per_module: Record<string, any> = {};
+      Object.entries(formData.perModuleLimits).forEach(([mod, val]) => {
+        const num = parseInt(val as string);
+        if (!isNaN(num) && num > 0) per_module[mod] = { requests_per_day: num };
+      });
+      if (Object.keys(per_module).length === 0) {
+        displayToast("Provide requests_per_day for at least one selected module");
+        setSubmitting(false);
+        return;
+      }
       const planData: Partial<CreatePlanRequest> = {
         name: formData.name,
         price: parseFloat(formData.price),
-        limits: {
-          requests_per_day: parseInt(formData.limits.requests_per_day) || 0,
-          audio_minutes: parseInt(formData.limits.audio_minutes) || 0,
-        },
+        limits: { per_module },
         modules: formData.modules,
         active: formData.active,
       };
@@ -149,9 +183,14 @@ export default function PlansPage() {
     setFormData({
       name: "",
       price: "",
-      limits: {
-        requests_per_day: "",
-        audio_minutes: "",
+      perModuleLimits: {
+        "text-to-text": "",
+        "text-to-speech": "",
+        "text-to-gen-speech": "",
+        "speech-to-text": "",
+        "speech-to-gen-text": "",
+        "speech-to-speech": "",
+        "speech-to-gen-speech": "",
       },
       modules: [],
       active: true,
@@ -166,13 +205,20 @@ export default function PlansPage() {
 
   const openEditModal = (plan: SubscriptionPlan) => {
     setSelectedPlan(plan);
+    const per_module = (plan.limits as any)?.per_module || {};
+    const existing: Record<string, string> = {
+      "text-to-text": per_module["text-to-text"]?.requests_per_day?.toString() || "",
+      "text-to-speech": per_module["text-to-speech"]?.requests_per_day?.toString() || "",
+      "text-to-gen-speech": per_module["text-to-gen-speech"]?.requests_per_day?.toString() || "",
+      "speech-to-text": per_module["speech-to-text"]?.requests_per_day?.toString() || "",
+      "speech-to-gen-text": per_module["speech-to-gen-text"]?.requests_per_day?.toString() || "",
+      "speech-to-speech": per_module["speech-to-speech"]?.requests_per_day?.toString() || "",
+      "speech-to-gen-speech": per_module["speech-to-gen-speech"]?.requests_per_day?.toString() || "",
+    };
     setFormData({
       name: plan.name,
       price: plan.price.toString(),
-      limits: {
-        requests_per_day: plan.limits?.requests_per_day?.toString() || "",
-        audio_minutes: plan.limits?.audio_minutes?.toString() || "",
-      },
+      perModuleLimits: existing,
       modules: plan.modules || [],
       active: plan.active,
     });
@@ -206,10 +252,13 @@ export default function PlansPage() {
 
   const getModuleFeatures = (modules: string[]) => {
     const moduleMap: Record<string, string> = {
-      audio_to_audio: "Audio to Audio",
-      audio_to_text: "Audio to Text (Speech-to-Text)",
-      text_to_audio: "Text to Audio (Text-to-Speech)",
-      text_to_text: "Text to Text (LLM)",
+      "text-to-text": "Text to Text (LLM)",
+      "text-to-speech": "Text to Audio (Text-to-Speech)",
+      "speech-to-text": "Audio to Text (Speech-to-Text)",
+      "speech-to-speech": "Audio to Audio",
+      "text-to-gen-speech": "Text to Gen Speech",
+      "speech-to-gen-text": "Speech to Gen Text",
+      "speech-to-gen-speech": "Speech to Gen Speech",
     };
     return modules.map((m) => moduleMap[m] || m);
   };
@@ -232,6 +281,7 @@ export default function PlansPage() {
   ];
 
   return (
+    <>
     <AdminLayout admin={admin}>
       <div className="space-y-6">
         {/* Header */}
@@ -280,12 +330,16 @@ export default function PlansPage() {
             </CardContent>
           </Card>
         ) : (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-6 md:grid-cols-2">
             {plans.map((plan, index) => {
               const features = getModuleFeatures(plan.modules || []);
-              const limitFeatures = Object.entries(plan.limits || {}).map(
-                ([key, value]) => `${key}: ${value}`
-              );
+              const perModule = (plan.limits as any)?.per_module || {};
+              const limitFeatures = Object.entries(perModule).flatMap(([mod, vals]: any) => {
+                const nice = (s: string) => s.replace(/[-_]/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+                const header = `${nice(mod)}:`;
+                const kids = Object.entries(vals || {}).map(([k, v]) => `${nice(k)}: ${v}`);
+                return [header, ...kids];
+              });
               
               return (
                 <Card key={plan.id} className="relative">
@@ -295,7 +349,7 @@ export default function PlansPage() {
                     </div>
                   )}
                   <CardHeader>
-                    <div className={`h-12 w-12 rounded-xl ${getPlanColor(index)} flex items-center justify-center ${index === 1 ? 'text-primary-foreground' : 'text-foreground'} mb-3`}>
+                    <div className={`h-12 w-12 rounded-xl bg-muted flex items-center justify-center mb-3`}>
                       <CreditCard className="h-6 w-6" />
                     </div>
                     <CardTitle className="text-2xl">{plan.name}</CardTitle>
@@ -323,18 +377,19 @@ export default function PlansPage() {
                         </div>
                       )}
                       
-                      {/* Limits */}
+              {/* Limits */}
                       {limitFeatures.length > 0 && (
                         <div>
-                          <p className="text-xs font-semibold text-muted-foreground mb-1">
-                            LIMITS
-                          </p>
+                          <p className="text-xs font-semibold text-muted-foreground mb-1">LIMITS</p>
                           <ul className="space-y-1">
-                            {limitFeatures.map((limit, idx) => (
-                              <li key={idx} className="text-xs text-muted-foreground">
-                                • {limit}
-                              </li>
-                            ))}
+                            {limitFeatures.map((limit, idx) => {
+                              const isHeader = limit.endsWith(":");
+                              return (
+                                <li key={idx} className={`text-xs ${isHeader ? "font-semibold" : "text-muted-foreground"}`}>
+                                  {isHeader ? limit : `• ${limit}`}
+                                </li>
+                              );
+                            })}
                           </ul>
                         </div>
                       )}
@@ -387,30 +442,23 @@ export default function PlansPage() {
               />
             </div>
             <div>
-              <Label htmlFor="requests">Requests per Day</Label>
-              <Input
-                id="requests"
-                type="number"
-                value={formData.limits.requests_per_day}
-                onChange={(e) => setFormData({ 
-                  ...formData, 
-                  limits: { ...formData.limits, requests_per_day: e.target.value }
-                })}
-                placeholder="10000"
-              />
-            </div>
-            <div>
-              <Label htmlFor="audio">Audio Minutes</Label>
-              <Input
-                id="audio"
-                type="number"
-                value={formData.limits.audio_minutes}
-                onChange={(e) => setFormData({ 
-                  ...formData, 
-                  limits: { ...formData.limits, audio_minutes: e.target.value }
-                })}
-                placeholder="500"
-              />
+              <Label>Per-module Requests per Day</Label>
+              <div className="grid grid-cols-1 gap-3 mt-2">
+                {Object.keys(formData.perModuleLimits).map((mod) => (
+                  <div key={mod} className="grid grid-cols-2 items-center gap-2">
+                    <span className="text-sm">{mod}</span>
+                    <Input
+                      type="number"
+                      value={formData.perModuleLimits[mod]}
+                      onChange={(e) => setFormData({
+                        ...formData,
+                        perModuleLimits: { ...formData.perModuleLimits, [mod]: e.target.value }
+                      })}
+                      placeholder="0"
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
             <div>
               <Label>Modules</Label>
@@ -482,28 +530,23 @@ export default function PlansPage() {
               />
             </div>
             <div>
-              <Label htmlFor="edit-requests">Requests per Day</Label>
-              <Input
-                id="edit-requests"
-                type="number"
-                value={formData.limits.requests_per_day}
-                onChange={(e) => setFormData({ 
-                  ...formData, 
-                  limits: { ...formData.limits, requests_per_day: e.target.value }
-                })}
-              />
-            </div>
-            <div>
-              <Label htmlFor="edit-audio">Audio Minutes</Label>
-              <Input
-                id="edit-audio"
-                type="number"
-                value={formData.limits.audio_minutes}
-                onChange={(e) => setFormData({ 
-                  ...formData, 
-                  limits: { ...formData.limits, audio_minutes: e.target.value }
-                })}
-              />
+              <Label>Per-module Requests per Day</Label>
+              <div className="grid grid-cols-1 gap-3 mt-2">
+                {Object.keys(formData.perModuleLimits).map((mod) => (
+                  <div key={mod} className="grid grid-cols-2 items-center gap-2">
+                    <span className="text-sm">{mod}</span>
+                    <Input
+                      type="number"
+                      value={formData.perModuleLimits[mod]}
+                      onChange={(e) => setFormData({
+                        ...formData,
+                        perModuleLimits: { ...formData.perModuleLimits, [mod]: e.target.value }
+                      })}
+                      placeholder="0"
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
             <div>
               <Label>Modules</Label>
@@ -567,5 +610,7 @@ export default function PlansPage() {
         </DialogContent>
       </Dialog>
     </AdminLayout>
+    <Toast message={toastMessage} show={showToast} onClose={hideToast} />
+    </>
   );
 }

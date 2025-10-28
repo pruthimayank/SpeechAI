@@ -35,13 +35,16 @@ export default function BillingPage() {
     fetchPlans();
   }, [authLoading, authUser]);
 
-  // Helper function to get module features from modules array
+  // Helper function to get module features from modules array (aligned with admin panel)
   const getModuleFeatures = (modules: string[]) => {
     const moduleMap: Record<string, string> = {
-      audio_to_audio: "Audio to Audio (Speech-to-Speech)",
-      audio_to_text: "Audio to Text (Speech-to-Text)",
-      text_to_audio: "Text to Audio (Text-to-Speech)",
-      text_to_text: "Text to Text (LLM)",
+      "text-to-text": "Text to Text (LLM)",
+      "text-to-speech": "Text to Audio (Text-to-Speech)",
+      "speech-to-text": "Audio to Text (Speech-to-Text)",
+      "speech-to-speech": "Audio to Audio",
+      "text-to-gen-speech": "Text to Gen Speech",
+      "speech-to-gen-text": "Speech to Gen Text",
+      "speech-to-gen-speech": "Speech to Gen Speech",
     };
     return modules.map((m) => moduleMap[m] || m);
   };
@@ -54,11 +57,12 @@ export default function BillingPage() {
       .join(" ");
   
   const getLimitFeatures = (limits: Record<string, any>) => {
-    return Object.entries(limits).flatMap(([module, moduleLimits]) => {
+    const perModule = ((limits as any)?.per_module || {}) as Record<string, any>;
+    return Object.entries(perModule as Record<string, any>).flatMap(([module, moduleLimits]) => {
       const formattedModule = capitalizeWords(module.replace(/[_-]/g, " "));
       return [
         `${formattedModule}:`,
-        ...Object.entries(moduleLimits).map(([key, value]) => {
+        ...Object.entries(moduleLimits as Record<string, any>).map(([key, value]) => {
           const formattedKey = capitalizeWords(key.replace(/[_-]/g, " "));
           return `${formattedKey}: ${value}`;
         })
@@ -101,7 +105,7 @@ export default function BillingPage() {
           </Card>
         )}
 
-        {/* Current Plan */}
+        {/* Current Plan (aligned with admin panel styles) */}
         <Card>
           <CardHeader>
             <CardTitle>Current Plan</CardTitle>
@@ -119,40 +123,36 @@ export default function BillingPage() {
                   <Badge variant="default">Active</Badge>
                 </div>
                 
-                {/* Plan Features */}
+                {/* Plan Features (admin-style) */}
                 <div className="pt-4 border-t">
                   <p className="text-sm font-semibold mb-4">Your Plan Includes:</p>
-                  <div className="grid gap-2">
-                    <p className="text-xs font-semibold text-muted-foreground">
-                      MODULES
-                    </p>
-                    {getModuleFeatures(clientSubscription.modules || []).map((feature, idx) => (
-                      <div key={idx} className="flex items-center gap-2">
-                        <Check className="h-4 w-4 text-primary" />
-                        <span className="text-sm">{feature}</span>
-                      </div>
-                    ))}
-                    <div className="mt-4">
-                      <p className="text-xs font-semibold text-muted-foreground mb-2">
-                        LIMITS
-                      </p>
+                  <div className="space-y-3 mb-4">
+                    {/* Modules */}
+                    <div>
+                      <p className="text-xs font-semibold text-muted-foreground mb-1">MODULES</p>
+                      <ul className="space-y-1">
+                        {getModuleFeatures(clientSubscription.modules || []).map((feature, idx) => (
+                          <li key={idx} className="flex items-start gap-2 text-sm">
+                            <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                            <span>{feature}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
 
-                      {getLimitFeatures(clientSubscription.limits || {}).map((limit, idx) => {
-                        const isModuleHeader = limit.endsWith(":");
-
-                        return (
-                          <div
-                            key={idx}
-                            className={`flex items-start gap-2 ${isModuleHeader ? "mt-2 mb-1" : "mb-2"}`}
-                          >
-                            {/* Only show check icon for individual limits, not module headers */}
-                            {!isModuleHeader && <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />}
-                            <span className={`text-sm ${isModuleHeader ? "font-semibold" : "text-gray-400"}`}>
-                              {limit}
-                            </span>
-                          </div>
-                        );
-                      })}
+                    {/* Limits */}
+                    <div>
+                      <p className="text-xs font-semibold text-muted-foreground mb-1">LIMITS</p>
+                      <ul className="space-y-1">
+                        {getLimitFeatures(clientSubscription.limits || {}).map((limit, idx) => {
+                          const isHeader = limit.endsWith(":");
+                          return (
+                            <li key={idx} className={`text-xs ${isHeader ? "font-semibold" : "text-muted-foreground"}`}>
+                              {isHeader ? limit : `• ${limit}`}
+                            </li>
+                          );
+                        })}
+                      </ul>
                     </div>
                   </div>
                 </div>
@@ -166,7 +166,7 @@ export default function BillingPage() {
           </CardContent>
         </Card>
 
-        {/* Available Plans */}
+        {/* Available Plans (aligned with admin panel styles) */}
         <div>
           <h2 className="text-2xl font-semibold mb-4">Available Plans</h2>
           {plans.length === 0 ? (
@@ -176,66 +176,55 @@ export default function BillingPage() {
               </CardContent>
             </Card>
           ) : (
-            <div className="grid gap-6 md:grid-cols-3">
+            <div className="grid gap-6 md:grid-cols-2">
               {plans.map((plan, index) => {
                 const isCurrentPlan = clientSubscription?.id === plan.id;
                 const moduleFeatures = getModuleFeatures(plan.modules || []);
                 const limitFeatures = getLimitFeatures(plan.limits || {});
                 
                 return (
-                  <Card
-                    key={plan.id}
-                    className={`relative ${
-                      isCurrentPlan ? "border-primary shadow-lg" : ""
-                    }`}
-                  >
+                  <Card key={plan.id} className={`relative ${isCurrentPlan ? "border-primary shadow-lg" : ""}`}>
                     {isCurrentPlan && (
                       <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2">
                         <Badge className="px-3 py-1">Current Plan</Badge>
                       </div>
                     )}
                     <CardHeader>
-                      <CardTitle>{plan.name}</CardTitle>
-                      <div className="mt-4">
-                        <span className="text-4xl font-bold">${plan.price}</span>
-                        <span className="text-muted-foreground">/month</span>
+                      <div className={`h-12 w-12 rounded-xl bg-muted flex items-center justify-center mb-3`}>
+                        <CreditCard className="h-6 w-6" />
+                      </div>
+                      <CardTitle className="text-2xl">{plan.name}</CardTitle>
+                      <div className="text-3xl font-bold mt-2">
+                        ${plan.price}
+                        <span className="text-sm text-muted-foreground">/month</span>
                       </div>
                     </CardHeader>
                     <CardContent>
-                      <div className="space-y-4 mb-6">
+                      <div className="space-y-3 mb-4">
                         {/* Modules */}
                         {moduleFeatures.length > 0 && (
                           <div>
-                            <p className="text-xs font-semibold text-muted-foreground mb-2">
-                              MODULES
-                            </p>
-                            <ul className="space-y-2">
+                            <p className="text-xs font-semibold text-muted-foreground mb-1">MODULES</p>
+                            <ul className="space-y-1">
                               {moduleFeatures.map((feature, idx) => (
-                                <li key={idx} className="flex items-start gap-2">
+                                <li key={idx} className="flex items-start gap-2 text-sm">
                                   <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                                  <span className="text-sm">{feature}</span>
+                                  <span>{feature}</span>
                                 </li>
                               ))}
                             </ul>
                           </div>
                         )}
-                        
                         {/* Limits */}
                         {limitFeatures.length > 0 && (
                           <div>
-                            <p className="text-xs font-semibold text-muted-foreground mb-2">
-                              LIMITS
-                            </p>
-                            <ul>
+                            <p className="text-xs font-semibold text-muted-foreground mb-1">LIMITS</p>
+                            <ul className="space-y-1">
                               {limitFeatures.map((limit, idx) => {
-                                const isModuleHeader = limit.endsWith(":");
+                                const isHeader = limit.endsWith(":");
                                 return (
-                                  <li
-                                    key={idx}
-                                    className={`flex items-start gap-2 ${isModuleHeader ? "mb-1 mt-2" : "mb-2"}`}
-                                  >
-                                    {isModuleHeader ? "" : <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />}
-                                    <span className={`text-sm ${isModuleHeader ? "": "text-gray-400"} `}>{limit}</span>
+                                  <li key={idx} className={`text-xs ${isHeader ? "font-semibold" : "text-muted-foreground"}`}>
+                                    {isHeader ? limit : `• ${limit}`}
                                   </li>
                                 );
                               })}

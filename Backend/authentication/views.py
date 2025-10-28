@@ -7,6 +7,7 @@ from customClient.models import CustomClient
 from customClient.serializers import ClientSerializer
 from .serializers import VerifyAdminTokenSerializer, VerifyClientTokenSerializer
 from backend.settings import SUPERADMIN_USERNAME, SUPERADMIN_PASSWORD, SUPERADMIN_EMAIL
+from datetime import datetime
 
 # ----- Admin token verify -----
 class VerifyAdminTokenAPI(APIView):
@@ -128,6 +129,8 @@ class ClientSignupAPI(APIView):
                 subscription_plan=plan
             )
             client.generate_api_key()
+            # Initialize daily usage tracking on signup
+            client.usage = { 'last_reset': datetime.utcnow().strftime('%Y-%m-%d'), 'modules': {} }
             client.save()
             return Response(ClientSerializer(client).data, status=201)
         except Exception as e:

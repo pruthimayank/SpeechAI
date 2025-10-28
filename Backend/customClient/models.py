@@ -10,6 +10,7 @@ class CustomClient(models.Model):
     subscription_plan = models.ForeignKey('customAdmin.SubscriptionPlan', on_delete=models.SET_NULL, null=True, blank=True)
     auth_token = models.CharField(max_length=64, unique=True, blank=True, null=True)
     is_active = models.BooleanField(default=True)
+    usage = models.JSONField(default=dict)
 
     def generate_api_key(self):
         self.api_key = secrets.token_hex(32)
