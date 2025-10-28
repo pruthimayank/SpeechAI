@@ -7,5 +7,5 @@ class ClientSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CustomClient
-        fields = ['name', 'username', 'email', 'api_key', 'subscription_plan', 'auth_token']
+        fields = ['id', 'name', 'username', 'email', 'password', 'api_key', 'subscription_plan', 'auth_token', 'is_active']
         read_only_fields = ['api_key', 'auth_token']

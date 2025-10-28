@@ -9,6 +9,7 @@ export interface Client {
   name: string;
   username: string;
   email: string;
+  password?: string;
   api_key?: string;
   subscription_plan?: {
     id: number;

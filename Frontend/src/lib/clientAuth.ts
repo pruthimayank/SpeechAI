@@ -32,6 +32,7 @@ export interface ClientVerifyResponse {
   valid: boolean;
   client?: {
     name: string;
+    username: string;
     email: string;
     api_key: string;
     subscription_plan?: any;
@@ -85,13 +86,12 @@ export async function verifyClientToken(
 
 /**
  * Store client session in localStorage
- * NOTE: We do NOT store the API key - it's managed server-side for security
+ * Stores both token and API key for frontend use
  */
 export function storeClientSession(token: string, apiKey: string, client: any) {
   if (typeof window !== "undefined") {
     localStorage.setItem("token", token);
-    // API key is NOT stored in browser for security reasons
-    // Backend will add it automatically based on the auth token
+    localStorage.setItem("apiKey", apiKey); // Store API key
     localStorage.setItem("user", JSON.stringify({
       name: client.name,
       email: client.email,

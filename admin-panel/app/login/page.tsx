@@ -84,7 +84,7 @@ export default function LoginPage() {
               </div>
               <CardTitle className="text-2xl font-bold">SpeechAI Admin</CardTitle>
             </div>
-            <CardTitle className="text-3xl font-bold">Welcome Back</CardTitle>
+            <CardTitle className="text-3xl font-bold">Swagat hai!</CardTitle>
             <CardDescription>
               Sign in to access the Admin Portal
             </CardDescription>
@@ -145,22 +145,6 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between text-sm">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="w-4 h-4 rounded border-input text-primary focus:ring-primary"
-                  />
-                  <span className="text-muted-foreground">Remember me</span>
-                </label>
-                <button
-                  type="button"
-                  className="text-primary hover:text-primary/80 font-medium"
-                >
-                  Forgot password?
-                </button>
-              </div>
-
               <Button
                 type="submit"
                 className="w-full font-semibold shadow-md hover:shadow-lg transition-all duration-200"
@@ -175,12 +159,6 @@ export default function LoginPage() {
                   "Sign In"
                 )}
               </Button>
-
-              <div className="pt-4 text-center">
-                <p className="text-xs text-muted-foreground">
-                  Protected by 2FA • End-to-End Encrypted
-                </p>
-              </div>
             </form>
           </CardContent>
         </Card>

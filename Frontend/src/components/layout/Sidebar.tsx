@@ -18,6 +18,7 @@ import {
   PhoneCall,
   Calendar,
   History,
+  Key,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { isLoggedIn } from "@/lib/rateLimiter";
@@ -85,6 +86,7 @@ const navigation = [
       { name: "Appointments", href: "/phone/appointments", icon: Calendar, requiresAuth: true },
     ],
   },
+  { name: "API Key", href: "/api-key", icon: Key, requiresAuth: true },
   { name: "Billing", href: "/billing", icon: CreditCard, requiresAuth: true },
 ];
 

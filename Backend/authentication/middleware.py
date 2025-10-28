@@ -35,14 +35,8 @@ class TokenAuthMiddleware:
                         return JsonResponse({'error': 'Client token expired'}, status=403)
                     request.client = client
                     
-                    # add client's API key to request headers automatically (will change in future)
-                    if client.api_key:
-                        request.META['X-API-KEY'] = client.api_key
-                    # if request.path.startswith('/api/modules/'):
-                    #     if not request.META['X-API-KEY']:
-                    #         return JsonResponse({'error': 'Missing API KEY'}, status=403)
-                    #     if request.client.api_key != request.META['X-API-KEY']:
-                    #         return JsonResponse({'error': 'API KEY mismatch'}, status=403)
+                    # API key is now sent from frontend in X-API-KEY header
+                    # No automatic injection - frontend sends it directly
                 except CustomClient.DoesNotExist:
                     return JsonResponse({'error': 'Invalid auth token'}, status=403)
 
