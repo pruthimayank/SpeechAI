@@ -1,20 +1,20 @@
 // AI Modules API Service
-// All requests only require the auth token - API key is managed server-side
+// All requests require both auth token AND API key
 
-import { getClientToken } from "./clientAuth";
+import { getClientToken, getClientApiKey } from "./clientAuth";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 /**
- * Get authorization headers with auth token only
- * API key is automatically added by backend for security
+ * Get authorization headers with both token and API key
  */
 function getAuthHeaders() {
   const token = getClientToken();
+  const apiKey = getClientApiKey();
   return {
     "Content-Type": "application/json",
     Authorization: `Bearer ${token}`,
-    // NO X-API-Key header - backend adds it automatically!
+    "X-API-KEY": apiKey || "", // Include API key from frontend
   };
 }
 
@@ -23,9 +23,10 @@ function getAuthHeaders() {
  */
 function getAuthHeadersForUpload() {
   const token = getClientToken();
+  const apiKey = getClientApiKey();
   return {
     Authorization: `Bearer ${token}`,
-    // NO X-API-Key header - backend adds it automatically!
+    "X-API-KEY": apiKey || "", // Include API key from frontend
     // NO Content-Type for file uploads (browser sets it with boundary)
   };
 }

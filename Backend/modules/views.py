@@ -28,13 +28,13 @@ def get_client_from_header(request):
     if not request.client.api_key:
         return None, Response({'error': 'Client does not have an API key. Please contact admin.'}, status=403)
 
-    api_key_from_meta = request.META.get("X-API-KEY")
+    # Get API key from frontend-sent header
+    api_key_from_header = request.headers.get("X-API-KEY")
 
-    if not api_key_from_meta:
-        return None, Response({'error': 'Missing API key'}, status=403)
-    
-    # Verify the API key matches the authenticated client
-    if request.client.api_key != api_key_from_meta:
+    if not api_key_from_header:
+        return None, Response({'error': 'Missing API key in request header'}, status=403)
+
+    if request.client.api_key != api_key_from_header:
         return None, Response({'error': 'API key mismatch'}, status=403)
     
     return request.client, None

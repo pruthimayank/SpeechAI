@@ -506,6 +506,12 @@ export default function ClientsPage() {
                 <p>{selectedClient.email}</p>
               </div>
               <div>
+                <Label className="text-muted-foreground">Password</Label>
+                <p className="font-mono text-sm break-all bg-muted p-2 rounded">
+                  {selectedClient.password || "Not available"}
+                </p>
+              </div>
+              <div>
                 <Label className="text-muted-foreground">API Key</Label>
                 <p className="font-mono text-sm break-all bg-muted p-2 rounded">
                   {selectedClient.api_key || "Not generated"}

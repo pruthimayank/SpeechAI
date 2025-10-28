@@ -13,4 +13,4 @@ class VerifyClientTokenSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = CustomClient
-        fields = ['name', 'email', 'api_key', 'subscription_plan']
+        fields = ['name', 'username', 'email', 'api_key', 'subscription_plan']

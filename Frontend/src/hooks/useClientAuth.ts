@@ -36,10 +36,11 @@ export function useClientAuth(requireAuth = true) {
         if (result.valid && result.client) {
           setUser({
             name: result.client.name,
+            username: result.client.username,
             email: result.client.email,
             plan: result.client.subscription_plan?.name || "Free",
             subscription_plan: result.client.subscription_plan, // Include full plan object
-            apiKey: result.client.api_key,
+            api_key: result.client.api_key,
           });
           setAuthenticated(true);
         } else {
