@@ -27,7 +27,6 @@ export default function SpeechToTextPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [isRecording, setIsRecording] = useState(false);
-  const [confidence, setConfidence] = useState(0);
   const [duration, setDuration] = useState("");
   const [wordCount, setWordCount] = useState(0);
   const [error, setError] = useState("");
@@ -107,9 +106,6 @@ export default function SpeechToTextPage() {
       const response = await speechToText(uploadedFile);
       
       setTranscriptionText(response.transcript);
-      
-      // Set confidence (estimated - backend doesn't provide this yet)
-      setConfidence(95);
       
       // Duration is already set by calculateAudioDuration() when file was uploaded/recorded
       // Don't overwrite it here!
@@ -274,13 +270,98 @@ export default function SpeechToTextPage() {
           </p>
         </div>
 
-        {/* Transcription Settings */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Transcription Settings</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-4 md:grid-cols-3">
+        {/* Upload Audio & Transcription Settings - Side by Side */}
+        <div className="grid gap-6 lg:grid-cols-2">
+          {/* Upload Audio */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Upload Audio</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {error && (
+                <div className="p-3 text-sm text-red-600 bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-900/50 rounded-md">
+                  {error}
+                </div>
+              )}
+              
+              <div
+                {...getRootProps()}
+                className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors ${
+                  isDragActive
+                    ? "border-primary bg-primary/5"
+                    : "border-muted-foreground/25 hover:border-primary/50"
+                }`}
+              >
+                <input {...getInputProps()} />
+                <FileAudio className="h-10 w-10 mx-auto mb-3 text-muted-foreground" />
+                {uploadedFile ? (
+                  <div>
+                    <p className="text-sm font-medium">{uploadedFile.name}</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {(uploadedFile.size / (1024 * 1024)).toFixed(2)} MB
+                    </p>
+                  </div>
+                ) : isDragActive ? (
+                  <p className="text-sm text-muted-foreground">Drop the file here...</p>
+                ) : (
+                  <>
+                    <p className="text-sm font-medium">Drag & drop audio file here</p>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      or click to browse
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-2">
+                      MP3, WAV, M4A, FLAC (Max: 200MB)
+                    </p>
+                  </>
+                )}
+              </div>
+
+              <div className="text-center">
+                <p className="text-sm text-muted-foreground mb-2">OR</p>
+                <Button
+                  variant={isRecording ? "destructive" : "outline"}
+                  className="gap-2 w-full"
+                  onClick={handleRecordToggle}
+                >
+                  <Mic className={`h-4 w-4 ${isRecording ? "animate-pulse" : ""}`} />
+                  {isRecording ? `Stop Recording (${Math.floor(recordingTime / 60)}:${(recordingTime % 60).toString().padStart(2, '0')})` : "Record Audio"}
+                </Button>
+              </div>
+
+              {uploadedFile && (
+                <Button
+                  onClick={handleTranscribe}
+                  disabled={isLoading}
+                  className="gap-2 w-full"
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Transcribing...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-4 w-4" />
+                      Transcribe Audio
+                    </>
+                  )}
+                </Button>
+              )}
+
+              <div className="p-3 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-900">
+                <p className="text-sm text-muted-foreground">
+                  <strong>Pro Tip:</strong> Clear audio with minimal background noise produces best results.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Transcription Settings */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Transcription Settings</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label>Language</Label>
                 <Select value={language} onValueChange={setLanguage}>
@@ -332,127 +413,16 @@ export default function SpeechToTextPage() {
                   </SelectContent>
                 </Select>
               </div>
-            </div>
 
-            <div className="flex flex-wrap gap-4 mt-4">
-              <label className="flex items-center space-x-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={enablePunctuation}
-                  onChange={(e) => setEnablePunctuation(e.target.checked)}
-                  className="h-4 w-4 rounded"
-                />
-                <span className="text-sm">Punctuation</span>
-              </label>
-              <label className="flex items-center space-x-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={enableTimestamps}
-                  onChange={(e) => setEnableTimestamps(e.target.checked)}
-                  className="h-4 w-4 rounded"
-                />
-                <span className="text-sm">Timestamps</span>
-              </label>
-              <label className="flex items-center space-x-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={enableSpeakerLabels}
-                  onChange={(e) => setEnableSpeakerLabels(e.target.checked)}
-                  className="h-4 w-4 rounded"
-                />
-                <span className="text-sm">Speaker Labels</span>
-              </label>
-            </div>
-            
-            <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-900">
-              <p className="text-sm text-muted-foreground">
-                <strong>Context-aware Transcription:</strong> The role context helps improve accuracy for domain-specific terminology. For example, "Medical" context recognizes medical terms better.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Upload Audio */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">📤 Upload Audio</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {error && (
-              <div className="mb-4 p-3 text-sm text-red-600 bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-900/50 rounded-md">
-                {error}
+              
+              <div className="p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-900">
+                <p className="text-sm text-muted-foreground">
+                  <strong>Context-aware:</strong> Role context improves accuracy for domain-specific terminology.
+                </p>
               </div>
-            )}
-            
-            <div
-              {...getRootProps()}
-              className={`border-2 border-dashed rounded-lg p-12 text-center cursor-pointer transition-colors ${
-                isDragActive
-                  ? "border-primary bg-primary/5"
-                  : "border-muted-foreground/25 hover:border-primary/50"
-              }`}
-            >
-              <input {...getInputProps()} />
-              <FileAudio className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-              {uploadedFile ? (
-                <div>
-                  <p className="text-sm font-medium">{uploadedFile.name}</p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {(uploadedFile.size / (1024 * 1024)).toFixed(2)} MB
-                  </p>
-                </div>
-              ) : isDragActive ? (
-                <p className="text-sm text-muted-foreground">Drop the file here...</p>
-              ) : (
-                <>
-                  <p className="text-sm font-medium">Drag & drop audio file here</p>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    or click to browse
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-2">
-                    Supported: MP3, WAV, M4A, FLAC (Max: 200MB)
-                  </p>
-                </>
-              )}
-            </div>
-
-            <div className="flex justify-center mt-4">
-              <div className="text-center">
-                <p className="text-sm text-muted-foreground mb-2">OR</p>
-                <Button
-                  variant={isRecording ? "destructive" : "outline"}
-                  className="gap-2"
-                  onClick={handleRecordToggle}
-                >
-                  <Mic className={`h-4 w-4 ${isRecording ? "animate-pulse" : ""}`} />
-                  {isRecording ? `Stop Recording (${Math.floor(recordingTime / 60)}:${(recordingTime % 60).toString().padStart(2, '0')})` : "Record Audio"}
-                </Button>
-              </div>
-            </div>
-
-            {uploadedFile && (
-              <div className="mt-4 flex justify-end">
-                <Button
-                  onClick={handleTranscribe}
-                  disabled={isLoading}
-                  className="gap-2"
-                >
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Transcribing...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="h-4 w-4" />
-                      Transcribe Audio
-                    </>
-                  )}
-                </Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </div>
 
         {/* Transcription Result */}
         {transcriptionText && (
@@ -461,12 +431,6 @@ export default function SpeechToTextPage() {
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <CardTitle className="text-lg">Transcription Result</CardTitle>
                 <div className="flex gap-2 flex-wrap">
-                  <Badge 
-                    variant="secondary" 
-                    title="Estimated accuracy of the transcription (95% is very good)"
-                  >
-                    Confidence: {confidence}%
-                  </Badge>
                   <Badge 
                     variant="secondary"
                     title="Length of the audio recording"
@@ -483,7 +447,7 @@ export default function SpeechToTextPage() {
               </div>
               <div className="mt-3 pt-3 border-t">
                 <p className="text-xs text-muted-foreground">
-                  <span className="font-semibold">Metrics Explained:</span> <span className="font-medium">Confidence</span> shows the transcription accuracy estimate (higher is better). <span className="font-medium">Duration</span> is the audio file length. <span className="font-medium">Words</span> is the word count in the transcribed text.
+                  <span className="font-semibold">Metrics Explained:</span> <span className="font-medium">Duration</span> is the audio file length. <span className="font-medium">Words</span> is the word count in the transcribed text.
                 </p>
               </div>
             </CardHeader>
@@ -491,7 +455,7 @@ export default function SpeechToTextPage() {
               <Textarea
                 value={transcriptionText}
                 readOnly
-                className="min-h-[300px] resize-none bg-muted"
+                className="min-h-[150px] resize-none bg-muted"
               />
               <div className="space-y-2 mt-4">
                 <div className="flex gap-2 flex-wrap">

@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Upload, Play, Pause, Download, FileAudio, Sparkles, RefreshCw, Mic, Loader2 } from "lucide-react";
 import { useDropzone } from "react-dropzone";
+import { Slider } from "@/components/ui/slider";
+import { Toast, useToast } from "@/components/ui/toast";
 import { speechToGenSpeech } from "@/lib/aiModulesApi";
 import { useClientAuth } from "@/hooks/useClientAuth";
 
@@ -17,11 +19,14 @@ export default function SpeechToSpeechPage() {
   const { user: authUser, loading: authLoading } = useClientAuth(true);
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   const [transformedAudioUrl, setTransformedAudioUrl] = useState("");
-  const [targetVoice, setTargetVoice] = useState("sarah");
+  const [targetVoice, setTargetVoice] = useState("same");
   const [language, setLanguage] = useState("auto");
   const [role, setRole] = useState("general");
   const [preserveEmotion, setPreserveEmotion] = useState(false);
   const [adjustSpeed, setAdjustSpeed] = useState(false);
+  const [pitch, setPitch] = useState<number[]>([0]);
+  const [loudness, setLoudness] = useState<number[]>([100]);
+  const [speed, setSpeed] = useState<number[]>([1]);
   const [isLoading, setIsLoading] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [showVoiceUpload, setShowVoiceUpload] = useState(false);
@@ -29,7 +34,19 @@ export default function SpeechToSpeechPage() {
   const [customVoiceFile, setCustomVoiceFile] = useState<File | null>(null);
   const [savedCustomVoices, setSavedCustomVoices] = useState<any[]>([]);
   const [error, setError] = useState("");
+  const [isRecording, setIsRecording] = useState(false);
+  const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
+  const [recordingTime, setRecordingTime] = useState(0);
+  const [sourceAudioUrl, setSourceAudioUrl] = useState<string>("");
+  const [isSourcePlaying, setIsSourcePlaying] = useState(false);
+  const [sourceCurrentTime, setSourceCurrentTime] = useState(0);
+  const [sourceDuration, setSourceDuration] = useState(0);
+  const [transformedCurrentTime, setTransformedCurrentTime] = useState(0);
+  const [transformedDuration, setTransformedDuration] = useState(0);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const sourceAudioRef = useRef<HTMLAudioElement>(null);
+  const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const { show: showToast, message: toastMessage, showToast: displayToast, hideToast } = useToast();
 
   useEffect(() => {
     // Load saved custom voices from localStorage
@@ -41,7 +58,11 @@ export default function SpeechToSpeechPage() {
 
   const onDrop = useCallback((acceptedFiles: File[]) => {
     if (acceptedFiles.length > 0) {
-      setSourceFile(acceptedFiles[0]);
+      const file = acceptedFiles[0];
+      setSourceFile(file);
+      // Create URL for audio playback
+      const url = URL.createObjectURL(file);
+      setSourceAudioUrl(url);
     }
   }, []);
 
@@ -89,6 +110,7 @@ export default function SpeechToSpeechPage() {
       a.href = transformedAudioUrl;
       a.download = "transformed-audio.mp3";
       a.click();
+      displayToast("Downloaded successfully!");
     }
   };
 
@@ -132,6 +154,135 @@ export default function SpeechToSpeechPage() {
     }
   };
 
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      const chunks: BlobPart[] = [];
+
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) {
+          chunks.push(e.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: "audio/wav" });
+        const file = new File([blob], `recording_${Date.now()}.wav`, { type: "audio/wav" });
+        setSourceFile(file);
+        // Create URL for audio playback
+        const url = URL.createObjectURL(blob);
+        setSourceAudioUrl(url);
+        stream.getTracks().forEach((track) => track.stop());
+      };
+
+      recorder.start();
+      setMediaRecorder(recorder);
+      setIsRecording(true);
+      setRecordingTime(0);
+      
+      recordingIntervalRef.current = setInterval(() => {
+        setRecordingTime((prev) => prev + 1);
+      }, 1000);
+    } catch (error) {
+      console.error("Error accessing microphone:", error);
+      setError("Unable to access microphone. Please check permissions.");
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorder && mediaRecorder.state !== "inactive") {
+      mediaRecorder.stop();
+      setIsRecording(false);
+      if (recordingIntervalRef.current) {
+        clearInterval(recordingIntervalRef.current);
+        recordingIntervalRef.current = null;
+      }
+    }
+  };
+
+  const formatRecordingTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, "0")}`;
+  };
+
+  const formatTime = (seconds: number) => {
+    if (!isFinite(seconds) || isNaN(seconds)) return "0:00";
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${secs.toString().padStart(2, "0")}`;
+  };
+
+  const toggleSourcePlayPause = () => {
+    if (sourceAudioRef.current) {
+      if (isSourcePlaying) {
+        sourceAudioRef.current.pause();
+      } else {
+        sourceAudioRef.current.play();
+      }
+      setIsSourcePlaying(!isSourcePlaying);
+    }
+  };
+
+  // Audio event listeners for source audio
+  useEffect(() => {
+    const audio = sourceAudioRef.current;
+    if (!audio) return;
+
+    const handleTimeUpdate = () => {
+      setSourceCurrentTime(audio.currentTime);
+    };
+
+    const handleLoadedMetadata = () => {
+      setSourceDuration(audio.duration);
+    };
+
+    const handleEnded = () => {
+      setIsSourcePlaying(false);
+      setSourceCurrentTime(0);
+    };
+
+    audio.addEventListener("timeupdate", handleTimeUpdate);
+    audio.addEventListener("loadedmetadata", handleLoadedMetadata);
+    audio.addEventListener("ended", handleEnded);
+
+    return () => {
+      audio.removeEventListener("timeupdate", handleTimeUpdate);
+      audio.removeEventListener("loadedmetadata", handleLoadedMetadata);
+      audio.removeEventListener("ended", handleEnded);
+    };
+  }, [sourceAudioUrl]);
+
+  // Audio event listeners for transformed audio
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    const handleTimeUpdate = () => {
+      setTransformedCurrentTime(audio.currentTime);
+    };
+
+    const handleLoadedMetadata = () => {
+      setTransformedDuration(audio.duration);
+    };
+
+    const handleEnded = () => {
+      setIsPlaying(false);
+      setTransformedCurrentTime(0);
+    };
+
+    audio.addEventListener("timeupdate", handleTimeUpdate);
+    audio.addEventListener("loadedmetadata", handleLoadedMetadata);
+    audio.addEventListener("ended", handleEnded);
+
+    return () => {
+      audio.removeEventListener("timeupdate", handleTimeUpdate);
+      audio.removeEventListener("loadedmetadata", handleLoadedMetadata);
+      audio.removeEventListener("ended", handleEnded);
+    };
+  }, [transformedAudioUrl]);
+
   const defaultVoices = [
     { id: "sarah", name: "Sarah (Female, US)" },
     { id: "john", name: "John (Male, US)" },
@@ -170,16 +321,17 @@ export default function SpeechToSpeechPage() {
           </p>
         </div>
 
-        {/* Voice Transformation Settings */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Voice Transformation</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-6 md:grid-cols-2">
-              {/* Source Audio */}
+        {/* Voice Transformation Settings - Side by Side Layout */}
+        <div className="grid gap-6 lg:grid-cols-2">
+          {/* Left: Source Audio & Recording */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg"> Source Audio</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Source Audio Upload */}
               <div className="space-y-2">
-                <Label>Source Audio</Label>
+                <Label>Upload Audio File</Label>
                 <div
                   {...getRootProps()}
                   className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors ${
@@ -189,7 +341,7 @@ export default function SpeechToSpeechPage() {
                   }`}
                 >
                   <input {...getInputProps()} />
-                  <FileAudio className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
+                  <FileAudio className="h-10 w-10 mx-auto mb-3 text-muted-foreground" />
                   {sourceFile ? (
                     <>
                       <p className="text-sm font-medium">{sourceFile.name}</p>
@@ -199,13 +351,41 @@ export default function SpeechToSpeechPage() {
                     </>
                   ) : (
                     <>
-                      <p className="text-sm">Upload File</p>
-                      <p className="text-xs text-muted-foreground mt-1">or Record</p>
+                      <p className="text-sm font-medium">Drag & drop audio file</p>
+                      <p className="text-xs text-muted-foreground mt-1">or click to browse</p>
                     </>
                   )}
                 </div>
+                
+                {/* Record Audio Button */}
+                <div className="flex justify-center">
+                  <Button
+                    type="button"
+                    variant={isRecording ? "destructive" : "outline"}
+                    size="sm"
+                    onClick={isRecording ? stopRecording : startRecording}
+                    className="gap-2"
+                  >
+                    <Mic className="h-4 w-4" />
+                    {isRecording ? `Stop Recording (${formatRecordingTime(recordingTime)})` : "Record Audio"}
+                  </Button>
+                </div>
               </div>
 
+              <div className="p-3 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-900">
+                <p className="text-sm text-muted-foreground">
+                  <strong>💡 Tip:</strong> Upload clear audio or record your voice for best transformation results.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Right: Target Voice & Transformation Settings */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Transformation Settings</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
               {/* Target Voice */}
               <div className="space-y-2">
                 <Label>Target Voice</Label>
@@ -214,6 +394,7 @@ export default function SpeechToSpeechPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="same">Same as Source</SelectItem>
                     {allVoices.map((voice) => (
                       <SelectItem key={voice.id} value={voice.id}>
                         {voice.name}
@@ -221,126 +402,110 @@ export default function SpeechToSpeechPage() {
                     ))}
                   </SelectContent>
                 </Select>
-                
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowVoiceUpload(!showVoiceUpload)}
+              </div>
+
+              {/* Language */}
+              <div className="space-y-2">
+                <Label>Language</Label>
+                <Select value={language} onValueChange={setLanguage}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">Auto-detect</SelectItem>
+                    <SelectItem value="english">English</SelectItem>
+                    <SelectItem value="spanish">Spanish</SelectItem>
+                    <SelectItem value="french">French</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Pitch */}
+              <div className="space-y-2">
+                <div className="flex justify-between items-center">
+                  <Label>Pitch</Label>
+                  <span className="text-sm text-muted-foreground">{pitch[0] > 0 ? '+' : ''}{pitch[0]}</span>
+                </div>
+                <Slider
+                  value={pitch}
+                  onValueChange={setPitch}
+                  min={-10}
+                  max={10}
+                  step={1}
                   className="w-full"
-                >
-                  {showVoiceUpload ? "Hide" : "Upload"} Custom Voice
-                </Button>
-
-                <div className="mt-4 p-4 bg-muted rounded-lg">
-                  <p className="text-sm font-medium mb-2">Preview</p>
-                  <Button variant="outline" size="sm" className="w-full gap-2">
-                    <Play className="h-3 w-3" />
-                    Listen to {allVoices.find((v) => v.id === targetVoice)?.name.split(" ")[0]}
-                  </Button>
-                </div>
-              </div>
-            </div>
-
-            {/* Settings */}
-            <div className="mt-6 space-y-4">
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label>Language</Label>
-                  <Select value={language} onValueChange={setLanguage}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="auto">Auto-detect</SelectItem>
-                      <SelectItem value="english">English</SelectItem>
-                      <SelectItem value="spanish">Spanish</SelectItem>
-                      <SelectItem value="french">French</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-2">
-                  <Label>AI Role/Character</Label>
-                  <Select value={role} onValueChange={setRole}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="general">General Assistant</SelectItem>
-                      <SelectItem value="teacher">Teacher</SelectItem>
-                      <SelectItem value="doctor">Doctor</SelectItem>
-                      <SelectItem value="lawyer">Lawyer</SelectItem>
-                      <SelectItem value="customer-service">Customer Service</SelectItem>
-                      <SelectItem value="news-reporter">News Reporter</SelectItem>
-                      <SelectItem value="storyteller">Storyteller</SelectItem>
-                      <SelectItem value="poet">Poet</SelectItem>
-                      <SelectItem value="comedian">Comedian</SelectItem>
-                      <SelectItem value="business-professional">Business Professional</SelectItem>
-                      <SelectItem value="technical-expert">Technical Expert</SelectItem>
-                      <SelectItem value="casual-friend">Casual Friend</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+                />
               </div>
 
-              <div className="flex flex-wrap gap-4">
-                <label className="flex items-center space-x-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={preserveEmotion}
-                    onChange={(e) => setPreserveEmotion(e.target.checked)}
-                    className="h-4 w-4 rounded"
-                  />
-                  <span className="text-sm">Preserve original emotion</span>
-                </label>
-                <label className="flex items-center space-x-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={adjustSpeed}
-                    onChange={(e) => setAdjustSpeed(e.target.checked)}
-                    className="h-4 w-4 rounded"
-                  />
-                  <span className="text-sm">Adjust speed to match target voice</span>
-                </label>
+              {/* Loudness */}
+              <div className="space-y-2">
+                <div className="flex justify-between items-center">
+                  <Label>Loudness</Label>
+                  <span className="text-sm text-muted-foreground">{loudness[0]}%</span>
+                </div>
+                <Slider
+                  value={loudness}
+                  onValueChange={setLoudness}
+                  min={0}
+                  max={200}
+                  step={10}
+                  className="w-full"
+                />
+              </div>
+
+              {/* Speed */}
+              <div className="space-y-2">
+                <div className="flex justify-between items-center">
+                  <Label>Speed</Label>
+                  <span className="text-sm text-muted-foreground">{speed[0]}x</span>
+                </div>
+                <Slider
+                  value={speed}
+                  onValueChange={setSpeed}
+                  min={0.5}
+                  max={2}
+                  step={0.1}
+                  className="w-full"
+                />
               </div>
               
               <div className="p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-900">
                 <p className="text-sm text-muted-foreground">
-                  <strong>Character-based Transformation:</strong> The role influences the speaking mannerisms and delivery style. A "Teacher" will sound instructional, while a "Comedian" will have a more playful tone.
+                  <strong>💡 Tip:</strong> Adjust pitch, loudness, and speed to fine-tune the transformed voice.
                 </p>
               </div>
-            </div>
+            </CardContent>
+          </Card>
+        </div>
 
-            {error && (
-              <div className="mt-4 p-3 text-sm text-red-600 bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-900/50 rounded-md">
-                {error}
-              </div>
-            )}
+        {/* Error Message */}
+        {error && (
+          <div className="p-3 text-sm text-red-600 bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-900/50 rounded-md">
+            {error}
+          </div>
+        )}
 
-            {sourceFile && (
-              <div className="mt-6 flex justify-end">
-                <Button
-                  onClick={handleTransform}
-                  disabled={isLoading}
-                  className="gap-2"
-                >
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Processing...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="h-4 w-4" />
-                      Process Voice Conversion
-                    </>
-                  )}
-                </Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        {/* Transform Button */}
+        {sourceFile && (
+          <div className="flex justify-end">
+            <Button
+              onClick={handleTransform}
+              disabled={isLoading}
+              className="gap-2"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Processing...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-4 w-4" />
+                  Process Voice Conversion
+                </>
+              )}
+            </Button>
+          </div>
+        )}
 
         {/* Source Audio Player */}
         {sourceFile && (
@@ -350,17 +515,31 @@ export default function SpeechToSpeechPage() {
             </CardHeader>
             <CardContent>
               <div className="flex items-center gap-4 p-4 bg-muted rounded-lg">
-                <Button variant="outline" size="icon">
-                  <Play className="h-4 w-4" />
+                <Button 
+                  variant="outline" 
+                  size="icon"
+                  onClick={toggleSourcePlayPause}
+                >
+                  {isSourcePlaying ? (
+                    <Pause className="h-4 w-4" />
+                  ) : (
+                    <Play className="h-4 w-4" />
+                  )}
                 </Button>
                 <div className="flex-1">
                   <p className="text-sm font-medium mb-2">{sourceFile.name}</p>
                   <div className="h-2 bg-secondary rounded-full">
-                    <div className="h-full w-0 bg-primary rounded-full" />
+                    <div 
+                      className="h-full bg-primary rounded-full transition-all duration-100" 
+                      style={{ width: `${sourceDuration > 0 ? (sourceCurrentTime / sourceDuration) * 100 : 0}%` }}
+                    />
                   </div>
                 </div>
-                <span className="text-sm text-muted-foreground">0:00 / 2:45</span>
+                <span className="text-sm text-muted-foreground">
+                  {formatTime(sourceCurrentTime)} / {formatTime(sourceDuration)}
+                </span>
               </div>
+              <audio ref={sourceAudioRef} src={sourceAudioUrl} className="hidden" />
             </CardContent>
           </Card>
         )}
@@ -370,11 +549,7 @@ export default function SpeechToSpeechPage() {
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
-                <CardTitle className="text-lg">🔊 Transformed Audio</CardTitle>
-                <Button variant="outline" size="sm" onClick={handleTransform} className="gap-2">
-                  <RefreshCw className="h-4 w-4" />
-                  Use Different Voice
-                </Button>
+                <CardTitle className="text-lg">Transformed Audio</CardTitle>
               </div>
             </CardHeader>
             <CardContent>
@@ -393,24 +568,24 @@ export default function SpeechToSpeechPage() {
                   </Button>
                   <div className="flex-1">
                     <p className="text-sm font-medium mb-2">
-                      {sourceFile?.name.replace(/\.[^/.]+$/, "")}_
-                      {allVoices.find((v) => v.id === targetVoice)?.name.split(" ")[0].toLowerCase()}.mp3
+                      {sourceFile?.name.replace(/\.[^/.]+$/, "")}_transformed.mp3
                     </p>
                     <div className="h-2 bg-secondary rounded-full">
-                      <div className="h-full w-1/3 bg-primary rounded-full" />
+                      <div 
+                        className="h-full bg-primary rounded-full transition-all duration-100" 
+                        style={{ width: `${transformedDuration > 0 ? (transformedCurrentTime / transformedDuration) * 100 : 0}%` }}
+                      />
                     </div>
                   </div>
-                  <span className="text-sm text-muted-foreground">0:00 / 2:45</span>
+                  <span className="text-sm text-muted-foreground">
+                    {formatTime(transformedCurrentTime)} / {formatTime(transformedDuration)}
+                  </span>
                 </div>
                 <audio ref={audioRef} src={transformedAudioUrl} className="hidden" />
                 <div className="flex gap-2">
                   <Button variant="outline" onClick={handleDownload} className="gap-2">
                     <Download className="h-4 w-4" />
                     Download
-                  </Button>
-                  <Button variant="outline" className="gap-2">
-                    <Upload className="h-4 w-4" />
-                    Share
                   </Button>
                 </div>
               </div>
@@ -536,16 +711,11 @@ export default function SpeechToSpeechPage() {
           </Card>
         )}
 
-        {/* Pro Tip */}
-        <Card className="bg-purple-50 dark:bg-purple-950/20 border-purple-200 dark:border-purple-900">
-          <CardContent className="pt-6">
-            <p className="text-sm">
-              <strong>Pro Tip:</strong> Clone your own voice for consistent branding across
-              all content! Upload a sample above to get started.
-            </p>
-          </CardContent>
-        </Card>
+        
       </div>
+      
+      {/* Toast Notification */}
+      <Toast show={showToast} message={toastMessage} onClose={hideToast} />
     </DashboardLayout>
   );
 }

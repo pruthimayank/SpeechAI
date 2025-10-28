@@ -12,6 +12,7 @@ import { Slider } from "@/components/ui/slider";
 import { Download, Play, Pause, Volume2, Sparkles, Mic, Loader2 } from "lucide-react";
 import { textToSpeech } from "@/lib/aiModulesApi";
 import { useClientAuth } from "@/hooks/useClientAuth";
+import { Toast, useToast } from "@/components/ui/toast";
 
 export default function TextToSpeechPage() {
   // Authentication
@@ -32,7 +33,12 @@ export default function TextToSpeechPage() {
   const [customVoiceFile, setCustomVoiceFile] = useState<File | null>(null);
   const [savedCustomVoices, setSavedCustomVoices] = useState<any[]>([]);
   const [error, setError] = useState("");
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
   const audioRef = useRef<HTMLAudioElement>(null);
+  
+  // Toast notifications
+  const { show: showToast, message: toastMessage, showToast: displayToast, hideToast } = useToast();
 
   useEffect(() => {
     // Load saved custom voices from localStorage
@@ -41,6 +47,47 @@ export default function TextToSpeechPage() {
       setSavedCustomVoices(JSON.parse(savedVoices));
     }
   }, []);
+
+  // Audio event listeners
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    const handleTimeUpdate = () => {
+      setCurrentTime(audio.currentTime);
+    };
+
+    const handleLoadedMetadata = () => {
+      setDuration(audio.duration);
+    };
+
+    const handleEnded = () => {
+      setIsPlaying(false);
+      setCurrentTime(0);
+    };
+
+    const handlePlay = () => {
+      setIsPlaying(true);
+    };
+
+    const handlePause = () => {
+      setIsPlaying(false);
+    };
+
+    audio.addEventListener("timeupdate", handleTimeUpdate);
+    audio.addEventListener("loadedmetadata", handleLoadedMetadata);
+    audio.addEventListener("ended", handleEnded);
+    audio.addEventListener("play", handlePlay);
+    audio.addEventListener("pause", handlePause);
+
+    return () => {
+      audio.removeEventListener("timeupdate", handleTimeUpdate);
+      audio.removeEventListener("loadedmetadata", handleLoadedMetadata);
+      audio.removeEventListener("ended", handleEnded);
+      audio.removeEventListener("play", handlePlay);
+      audio.removeEventListener("pause", handlePause);
+    };
+  }, [audioUrl]);
 
   const handleGenerate = async () => {
     if (!inputText.trim()) return;
@@ -82,6 +129,41 @@ export default function TextToSpeechPage() {
       a.href = audioUrl;
       a.download = "speech.mp3";
       a.click();
+      displayToast("Downloaded MP3 successfully!");
+    }
+  };
+
+  const handleDownloadWAV = () => {
+    if (audioUrl) {
+      const a = document.createElement("a");
+      a.href = audioUrl;
+      a.download = "speech.wav";
+      a.click();
+      displayToast("Downloaded WAV successfully!");
+    }
+  };
+
+  // Format time in mm:ss
+  const formatTime = (seconds: number) => {
+    if (!isFinite(seconds) || isNaN(seconds)) return "0:00";
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${secs.toString().padStart(2, "0")}`;
+  };
+
+  // Calculate progress percentage
+  const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
+
+  // Handle progress bar click to seek
+  const handleProgressClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const progressBar = e.currentTarget;
+    const rect = progressBar.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const percentage = clickX / rect.width;
+    const newTime = percentage * duration;
+    
+    if (audioRef.current) {
+      audioRef.current.currentTime = newTime;
     }
   };
 
@@ -129,7 +211,7 @@ export default function TextToSpeechPage() {
   };
 
   const characterCount = inputText.length;
-  const maxCharacters = 5000;
+  const maxCharacters = 1000;
 
   const defaultVoices = [
     { id: "sarah", name: "Sarah (Female, US)", gender: "female" },
@@ -170,13 +252,14 @@ export default function TextToSpeechPage() {
           </p>
         </div>
 
-        {/* Voice Settings */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Voice Settings</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {/* Voice Settings & Advanced Controls - Side by Side */}
+        <div className="grid gap-6 lg:grid-cols-2">
+          {/* Voice Settings */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Voice Settings</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label>Language</Label>
                 <Select value={language} onValueChange={setLanguage}>
@@ -188,6 +271,7 @@ export default function TextToSpeechPage() {
                     <SelectItem value="spanish">Spanish</SelectItem>
                     <SelectItem value="french">French</SelectItem>
                     <SelectItem value="german">German</SelectItem>
+                    <SelectItem value="hindi">Hindi</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -206,15 +290,6 @@ export default function TextToSpeechPage() {
                     ))}
                   </SelectContent>
                 </Select>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowVoiceUpload(!showVoiceUpload)}
-                  className="w-full mt-2"
-                >
-                  {showVoiceUpload ? "Hide" : "Upload"} Custom Voice
-                </Button>
               </div>
 
               <div className="space-y-2">
@@ -240,80 +315,73 @@ export default function TextToSpeechPage() {
                 </Select>
               </div>
 
+              <div className="p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-900">
+                <p className="text-sm text-muted-foreground">
+                  <strong>Role-based Speech:</strong> The selected role influences the speaking style and tone.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Advanced Controls */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Advanced Controls</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
               <div className="space-y-2">
-                <Label>Model</Label>
-                <Select value={model} onValueChange={setModel}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="neural">Neural (High Quality)</SelectItem>
-                    <SelectItem value="standard">Standard</SelectItem>
-                  </SelectContent>
-                </Select>
+                <div className="flex justify-between">
+                  <Label>Speed</Label>
+                  <span className="text-sm text-muted-foreground">{speed[0]}x</span>
+                </div>
+                <Slider
+                  value={speed}
+                  onValueChange={setSpeed}
+                  min={0.5}
+                  max={2}
+                  step={0.1}
+                />
               </div>
-            </div>
-            
-            <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-900">
-              <p className="text-sm text-muted-foreground">
-                <strong>Role-based Speech:</strong> The selected role influences the speaking style and tone. A "Teacher" will sound educational and clear, while a "Storyteller" will be more expressive and engaging.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
 
-        {/* Advanced Controls */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Advanced Controls</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="space-y-2">
-              <div className="flex justify-between">
-                <Label>Speed</Label>
-                <span className="text-sm text-muted-foreground">{speed[0]}x</span>
+              <div className="space-y-2">
+                <div className="flex justify-between">
+                  <Label>Pitch</Label>
+                  <span className="text-sm text-muted-foreground">{pitch[0]}</span>
+                </div>
+                <Slider
+                  value={pitch}
+                  onValueChange={setPitch}
+                  min={-10}
+                  max={10}
+                  step={1}
+                />
               </div>
-              <Slider
-                value={speed}
-                onValueChange={setSpeed}
-                min={0.5}
-                max={2}
-                step={0.1}
-              />
-            </div>
 
-            <div className="space-y-2">
-              <div className="flex justify-between">
-                <Label>Pitch</Label>
-                <span className="text-sm text-muted-foreground">{pitch[0]}</span>
+              <div className="space-y-2">
+                <Label>Emotion</Label>
+                <div className="flex gap-2 flex-wrap">
+                  {["neutral", "friendly", "professional"].map((e) => (
+                    <Button
+                      key={e}
+                      variant={emotion === e ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setEmotion(e)}
+                      className="capitalize flex-1"
+                    >
+                      {e}
+                    </Button>
+                  ))}
+                </div>
               </div>
-              <Slider
-                value={pitch}
-                onValueChange={setPitch}
-                min={-10}
-                max={10}
-                step={1}
-              />
-            </div>
 
-            <div className="space-y-2">
-              <Label>Emotion</Label>
-              <div className="flex gap-2">
-                {["neutral", "friendly", "professional"].map((e) => (
-                  <Button
-                    key={e}
-                    variant={emotion === e ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setEmotion(e)}
-                    className="capitalize"
-                  >
-                    {e}
-                  </Button>
-                ))}
+              <div className="p-3 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-900">
+                <p className="text-sm text-muted-foreground">
+                  <strong>Pro Tip:</strong> Adjust speed and pitch to match your preferred speaking style.
+                </p>
               </div>
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </div>
 
         {/* Input Text */}
         <Card>
@@ -396,11 +464,19 @@ export default function TextToSpeechPage() {
                     )}
                   </Button>
                   <div className="flex-1">
-                    <div className="h-2 bg-secondary rounded-full">
-                      <div className="h-full w-1/3 bg-primary rounded-full" />
+                    <div 
+                      className="h-2 bg-secondary rounded-full cursor-pointer hover:h-3 transition-all"
+                      onClick={handleProgressClick}
+                    >
+                      <div 
+                        className="h-full bg-primary rounded-full transition-all duration-100" 
+                        style={{ width: `${progress}%` }}
+                      />
                     </div>
                   </div>
-                  <span className="text-sm text-muted-foreground">0:00 / 0:08</span>
+                  <span className="text-sm text-muted-foreground">
+                    {formatTime(currentTime)} / {formatTime(duration)}
+                  </span>
                   <Volume2 className="h-4 w-4 text-muted-foreground" />
                 </div>
                 <audio ref={audioRef} src={audioUrl} className="hidden" />
@@ -409,7 +485,7 @@ export default function TextToSpeechPage() {
                     <Download className="h-4 w-4" />
                     Download MP3
                   </Button>
-                  <Button variant="outline" className="gap-2">
+                  <Button variant="outline" onClick={handleDownloadWAV} className="gap-2">
                     <Download className="h-4 w-4" />
                     Download WAV
                   </Button>
@@ -537,26 +613,11 @@ export default function TextToSpeechPage() {
           </Card>
         )}
 
-        {/* Voice Preview Gallery */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">👤 Voice Preview Gallery</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-wrap gap-2">
-              {defaultVoices.slice(0, 5).map((v) => (
-                <Button key={v.id} variant="outline" size="sm" className="gap-2">
-                  {v.name.split(" ")[0]}
-                  <Play className="h-3 w-3" />
-                </Button>
-              ))}
-              <Button variant="outline" size="sm">
-                +{defaultVoices.length - 5} more voices
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+        
       </div>
+      
+      {/* Toast Notification */}
+      <Toast show={showToast} message={toastMessage} onClose={hideToast} />
     </DashboardLayout>
   );
 }

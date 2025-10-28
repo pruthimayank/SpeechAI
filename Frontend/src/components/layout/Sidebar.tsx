@@ -47,19 +47,38 @@ const navigation = [
     ],
   },
   {
+    name: "Gen Services",
+    icon: MessageSquare,
+    requiresAuth: false,
+    children: [
+      { name: "Text to GenSpeech", href: "/services/text-to-gen-speech", icon: Mic, requiresAuth: false },
+      {
+        name: "Speech to GenText",
+        href: "/services/speech-to-gen-text",
+        icon: MessageSquare,
+        requiresAuth: false,
+      },
+      {
+        name: "Speech to GenSpeech",
+        href: "/services/speech-to-gen-speech",
+        icon: Radio,
+        requiresAuth: false,
+      },
+    ],
+  },
+  {
     name: "Live Services",
     icon: Radio,
     requiresAuth: true,
     children: [
-      { name: "Live Text Session", href: "/services/", icon: MessageSquare, requiresAuth: true },
-      { name: "Live Voice Session", href: "/services/", icon: Mic, requiresAuth: true },
+      { name: "Live Text Session", href: "/services/live-text-session", icon: MessageSquare, requiresAuth: true },
+      { name: "Live Voice Session", href: "/services/live-voice-session", icon: Mic, requiresAuth: true },
     ],
   },
   {
     name: "Phone Services",
     icon: Phone,
     requiresAuth: true,
-    badge: "NEW",
     children: [
       { name: "Create Agent", href: "/phone/create-agent", icon: PhoneCall, requiresAuth: true },
       { name: "Call History", href: "/phone/call-history", icon: History, requiresAuth: true },
@@ -73,12 +92,34 @@ export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
-  const [expandedItems, setExpandedItems] = useState<string[]>(["Services", "Phone Services"]);
+  const [expandedItems, setExpandedItems] = useState<string[]>([]);
   const [loggedIn, setLoggedIn] = useState(false);
 
   useEffect(() => {
     setLoggedIn(isLoggedIn());
   }, []);
+
+  // Auto-expand parent menu if current path matches a child route
+  useEffect(() => {
+    const itemsToExpand: string[] = [];
+    
+    navigation.forEach((item) => {
+      if (item.children) {
+        const hasActiveChild = item.children.some((child) => pathname === child.href);
+        if (hasActiveChild) {
+          itemsToExpand.push(item.name);
+        }
+      }
+    });
+
+    if (itemsToExpand.length > 0) {
+      setExpandedItems((prev) => {
+        // Merge new items with existing, avoiding duplicates
+        const combined = [...new Set([...prev, ...itemsToExpand])];
+        return combined;
+      });
+    }
+  }, [pathname]);
 
   const toggleExpanded = (name: string) => {
     setExpandedItems((prev) =>

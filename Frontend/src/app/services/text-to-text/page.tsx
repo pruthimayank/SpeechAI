@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Copy, Download, Share2, Sparkles, Loader2 } from "lucide-react";
 import { textToText } from "@/lib/aiModulesApi";
 import { useClientAuth } from "@/hooks/useClientAuth";
+import { Toast, useToast } from "@/components/ui/toast";
 
 export default function TextToTextPage() {
   // Authentication
@@ -20,6 +21,9 @@ export default function TextToTextPage() {
   const [role, setRole] = useState("general");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  
+  // Toast notifications
+  const { show: showToast, message: toastMessage, showToast: displayToast, hideToast } = useToast();
 
   const handleConvert = async () => {
     if (!inputText.trim()) return;
@@ -47,10 +51,10 @@ export default function TextToTextPage() {
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(outputText);
-      // You could add a toast notification here
-      alert("Copied to clipboard!");
+      displayToast("Copied to clipboard!");
     } catch (err) {
       console.error("Failed to copy:", err);
+      displayToast("Failed to copy text");
     }
   };
 
@@ -62,10 +66,11 @@ export default function TextToTextPage() {
     a.download = "converted-text.txt";
     a.click();
     URL.revokeObjectURL(url);
+    displayToast("Downloaded successfully!");
   };
 
   const characterCount = inputText.length;
-  const maxCharacters = 5000;
+  const maxCharacters = 2000;
 
   // Show loading state while authenticating
   if (authLoading) {
@@ -84,9 +89,6 @@ export default function TextToTextPage() {
       <div className="max-w-6xl mx-auto space-y-6">
         <div>
           <h1 className="text-3xl font-bold">Text-to-Text AI</h1>
-          <p className="text-muted-foreground mt-1">
-            Transform and enhance text with AI-powered processing
-          </p>
         </div>
 
         {/* Settings */}
@@ -144,10 +146,10 @@ export default function TextToTextPage() {
                   </span>
                 </div>
                 <Textarea
-                  placeholder="Ask me anything... I can help with questions, writing, translations, code, and more!"
+                  placeholder="Ask me anything... What's going on your mind?"
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
-                  className="min-h-[200px] resize-none"
+                  className="min-h-[100px] resize-none"
                   maxLength={maxCharacters}
                   disabled={isLoading}
                 />
@@ -206,16 +208,20 @@ export default function TextToTextPage() {
                     <Download className="h-4 w-4" />
                     Download .txt
                   </Button>
-                  <Button variant="outline" size="sm" className="gap-2">
+                  {/* TODO: Add share button if needed */}
+                  {/* <Button variant="outline" size="sm" className="gap-2">
                     <Share2 className="h-4 w-4" />
                     Share
-                  </Button>
+                  </Button> */}
                 </div>
               </div>
             </CardContent>
           </Card>
         )}
       </div>
+      
+      {/* Toast Notification */}
+      <Toast show={showToast} message={toastMessage} onClose={hideToast} />
     </DashboardLayout>
   );
 }

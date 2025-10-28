@@ -211,7 +211,7 @@ class SpeechToGenTextAPI(APIView):
 
         try:
             transcript = generate_speech_to_text(file)
-            response = generate_text_to_text(prompt, system_role)
+            response = generate_text_to_text(transcript, system_role)
             return Response({"response": response}, status=200)
         except Exception as e:
             return Response({"error": str(e)}, status=500)
