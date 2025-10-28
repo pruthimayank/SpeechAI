@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import ClientAPI, GetUsageAPI, ResetUsageAPI
+from .views import ClientAPI, GetUsageAPI
 
 urlpatterns = [
     path('clients/', ClientAPI.as_view(), name='client-list-create'),
