@@ -105,10 +105,16 @@ export default function LiveTextSessionPage() {
   });
   
   // Connect WebSocket when live mode is enabled
+  // Add a small delay to prevent immediate connection on page load
   useEffect(() => {
     if (useLiveMode && !isConnected && !hasAttemptedConnect) {
-      setHasAttemptedConnect(true);
-      wsConnect();
+      // Delay connection attempt slightly to avoid showing error on initial page load
+      const timer = setTimeout(() => {
+        setHasAttemptedConnect(true);
+        wsConnect();
+      }, 100); // Small delay to allow page to fully render
+      
+      return () => clearTimeout(timer);
     }
   }, [useLiveMode, isConnected, wsConnect, hasAttemptedConnect]);
 

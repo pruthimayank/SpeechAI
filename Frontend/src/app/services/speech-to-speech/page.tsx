@@ -14,6 +14,7 @@ import { Toast, useToast } from "@/components/ui/toast";
 import { speechToGenSpeech } from "@/lib/aiModulesApi";
 import { useClientAuth } from "@/hooks/useClientAuth";
 import { useWebSocket } from "@/hooks/useWebSocket";
+import { PLAYAI_VOICES, DEFAULT_VOICE } from "@/lib/voices";
 
 export default function SpeechToSpeechPage() {
   // Authentication
@@ -48,6 +49,7 @@ export default function SpeechToSpeechPage() {
   const [useLiveMode, setUseLiveMode] = useState(true);
   const [isStreaming, setIsStreaming] = useState(false);
   const [messages, setMessages] = useState<Array<{role: string, content: string}>>([]); // Conversation history
+  const [hasAttemptedConnect, setHasAttemptedConnect] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   const sourceAudioRef = useRef<HTMLAudioElement>(null);
   const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -85,17 +87,21 @@ export default function SpeechToSpeechPage() {
     onError: () => {
       setIsStreaming(false);
       setIsLoading(false);
-      displayToast("WebSocket connection error");
+      // Only show error toast if connection was attempted (not on initial page load)
+      if (hasAttemptedConnect) {
+        displayToast("WebSocket connection error");
+      }
     },
     autoConnect: false,
   });
   
   // Connect WebSocket when live mode is enabled
   useEffect(() => {
-    if (useLiveMode && !isConnected) {
+    if (useLiveMode && !isConnected && !hasAttemptedConnect) {
+      setHasAttemptedConnect(true);
       wsConnect();
     }
-  }, [useLiveMode, isConnected, wsConnect]);
+  }, [useLiveMode, isConnected, wsConnect, hasAttemptedConnect]);
 
   useEffect(() => {
     // Load saved custom voices from localStorage
@@ -168,11 +174,35 @@ export default function SpeechToSpeechPage() {
           // Convert file to base64
           const audioBase64 = await fileToBase64(sourceFile);
           
+          // Get system role based on selected role
+          const getSystemRole = (role: string) => {
+            const roleDescriptions: { [key: string]: string } = {
+              general: "You are a helpful assistant.",
+              teacher: "You are an educational teacher who explains concepts clearly.",
+              doctor: "You are a medical professional providing health information.",
+              lawyer: "You are a legal expert providing legal information.",
+              "customer-service": "You are a friendly customer service representative.",
+              "news-reporter": "You are a professional news reporter.",
+              storyteller: "You are an engaging storyteller.",
+              poet: "You are a creative poet.",
+              comedian: "You are a funny comedian.",
+              "business-professional": "You are a business professional.",
+              "technical-expert": "You are a technical expert.",
+              "casual-friend": "You are a casual and friendly companion.",
+            };
+            return roleDescriptions[role] || roleDescriptions.general;
+          };
+
+          // Determine voice - use targetVoice if not "same", otherwise default to Thunder-PlayAI
+          const selectedVoice = targetVoice !== "same" ? targetVoice : DEFAULT_VOICE;
+
           // Send via WebSocket with message history
           const sent = wsSend({
             type: 'audio',
             audio: audioBase64,
+            system_role: getSystemRole(role),
             messages: messages || [], // Include conversation history if available
+            voice: selectedVoice,
           });
           
           if (!sent) {
@@ -195,7 +225,29 @@ export default function SpeechToSpeechPage() {
     // Use REST API as fallback
     if (!useLiveMode || !isConnected) {
       try {
-        const response = await speechToGenSpeech(sourceFile, role);
+        // Get system role based on selected role
+        const getSystemRole = (role: string) => {
+          const roleDescriptions: { [key: string]: string } = {
+            general: "You are a helpful assistant.",
+            teacher: "You are an educational teacher who explains concepts clearly.",
+            doctor: "You are a medical professional providing health information.",
+            lawyer: "You are a legal expert providing legal information.",
+            "customer-service": "You are a friendly customer service representative.",
+            "news-reporter": "You are a professional news reporter.",
+            storyteller: "You are an engaging storyteller.",
+            poet: "You are a creative poet.",
+            comedian: "You are a funny comedian.",
+            "business-professional": "You are a business professional.",
+            "technical-expert": "You are a technical expert.",
+            "casual-friend": "You are a casual and friendly companion.",
+          };
+          return roleDescriptions[role] || roleDescriptions.general;
+        };
+
+        // Determine voice - use targetVoice if not "same", otherwise default to Thunder-PlayAI
+        const selectedVoice = targetVoice !== "same" ? targetVoice : DEFAULT_VOICE;
+        
+        const response = await speechToGenSpeech(sourceFile, getSystemRole(role), selectedVoice);
         setTransformedAudioUrl(response.audio);
         setIsLoading(false);
       } catch (error: any) {
@@ -253,7 +305,7 @@ export default function SpeechToSpeechPage() {
     localStorage.setItem("customVoices", JSON.stringify(updatedVoices));
     
     if (targetVoice === voiceId) {
-      setTargetVoice("sarah");
+      setTargetVoice(DEFAULT_VOICE);
     }
   };
 
@@ -386,16 +438,14 @@ export default function SpeechToSpeechPage() {
     };
   }, [transformedAudioUrl]);
 
-  const defaultVoices = [
-    { id: "sarah", name: "Sarah (Female, US)" },
-    { id: "john", name: "John (Male, US)" },
-    { id: "emma", name: "Emma (Female, UK)" },
-    { id: "james", name: "James (Male, UK)" },
-    { id: "maria", name: "Maria (Female, ES)" },
-  ];
+  // Use PlayAI voices from constants, with "same" option for preserving original voice
+  const playAiVoices = PLAYAI_VOICES.map((v) => ({
+    id: v,
+    name: v.replace("-PlayAI", ""),
+  }));
 
   const allVoices = [
-    ...defaultVoices,
+    ...playAiVoices,
     ...savedCustomVoices.map((v) => ({
       id: v.id,
       name: `${v.name} (Custom)`,

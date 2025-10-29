@@ -255,9 +255,13 @@ export default function DashboardPage() {
                   {sessionInfo?.is_expired ? "Expired" : (sessionInfo?.is_valid ? "Active" : "Invalid")}
                 </Badge>
               </div>
-              {sessionInfo?.expires_at && (
+              {userPlan?.name !== "Free" ? sessionInfo?.expires_at && (
                 <p className="text-xs text-muted-foreground mt-2">
                   Expires: {new Date(sessionInfo.expires_at).toLocaleString()}
+                </p>
+              ) : userPlan?.name === "Free" && (
+                <p className="text-xs text-muted-foreground mt-2">
+                  Expires: Never
                 </p>
               )}
             </CardContent>

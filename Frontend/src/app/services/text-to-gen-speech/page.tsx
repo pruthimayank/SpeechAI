@@ -10,6 +10,7 @@ import { Loader2, Send, Play, Pause, Download, Trash2, Settings } from "lucide-r
 import { Toast, useToast } from "@/components/ui/toast";
 import { textToGenSpeech } from "@/lib/aiModulesApi";
 import { useClientAuth } from "@/hooks/useClientAuth";
+import { PLAYAI_VOICES, DEFAULT_VOICE } from "@/lib/voices";
 
 interface Message {
   id: string;
@@ -25,6 +26,7 @@ export default function TextToGenSpeechPage() {
   const [inputText, setInputText] = useState("");
   const [role, setRole] = useState("general");
   const [language, setLanguage] = useState("english");
+  const [voice, setVoice] = useState(DEFAULT_VOICE);
   const [isLoading, setIsLoading] = useState(false);
   const [playingMessageId, setPlayingMessageId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -123,6 +125,7 @@ export default function TextToGenSpeechPage() {
       const response = await textToGenSpeech({
         prompt: inputText,
         system_role: getSystemRole(role, language),
+        voice: voice,
       });
 
       const aiMessage: Message = {
@@ -281,6 +284,22 @@ export default function TextToGenSpeechPage() {
                     <SelectItem value="arabic">🇸🇦 Arabic</SelectItem>
                     <SelectItem value="portuguese">🇵🇹 Portuguese</SelectItem>
                     <SelectItem value="russian">🇷🇺 Russian</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex items-center gap-4">
+                <label className="text-sm font-medium">Voice:</label>
+                <Select value={voice} onValueChange={setVoice}>
+                  <SelectTrigger className="w-64">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PLAYAI_VOICES.map((v) => (
+                      <SelectItem key={v} value={v}>
+                        {v.replace("-PlayAI", "")}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,45 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    // Clear localStorage, sessionStorage, and cookies when visiting login page (preserve theme)
+    if (typeof window !== "undefined") {
+      const themeKeys = ["speechai-theme", "vite-ui-theme", "theme", "next-theme"];
+      let savedTheme: { key: string; value: string } | null = null;
+      
+      // Store theme preference before clearing
+      for (const key of themeKeys) {
+        const value = localStorage.getItem(key);
+        if (value) {
+          savedTheme = { key, value };
+          break;
+        }
+      }
+      
+      // Clear all localStorage
+      localStorage.clear();
+      
+      // Clear all sessionStorage
+      sessionStorage.clear();
+      
+      // Clear all cookies
+      document.cookie.split(";").forEach((cookie) => {
+        const eqPos = cookie.indexOf("=");
+        const name = eqPos > -1 ? cookie.substr(0, eqPos).trim() : cookie.trim();
+        // Delete cookie by setting it with empty value
+        document.cookie = `${name}=;path=/`;
+        // Also try with different paths
+        document.cookie = `${name}=;path=/;domain=${window.location.hostname}`;
+        document.cookie = `${name}=;path=/;domain=.${window.location.hostname}`;
+      });
+      
+      // Restore theme preference if found
+      if (savedTheme) {
+        localStorage.setItem(savedTheme.key, savedTheme.value);
+      }
+    }
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
