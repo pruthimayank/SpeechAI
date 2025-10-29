@@ -99,7 +99,7 @@ def _get_daily_limit(plan: SubscriptionPlan, module_key: str) -> int | None:
 
     return None
 
-def enforce_and_increment_usage(client: CustomClient, module_key: str, increment_by: int = 1):
+def enforce_and_increment_usage(client: CustomClient, module_key: str, increment_by):
     # Get effective plan (auto-switches to Free if expired)
     plan = client.get_effective_plan()
     if not plan:
@@ -189,7 +189,7 @@ class TextToTextAPI(APIView):
         request.client = client
 
         try:
-            enforce_and_increment_usage(client, MODULE_KEYS['text-to-text'])
+            enforce_and_increment_usage(client, MODULE_KEYS['text-to-text'], increment_by=1)
         except Exception as e:
             return Response({"error": str(e)}, status=403)
 
@@ -223,7 +223,7 @@ class TextToSpeechAPI(APIView):
         request.client = client
         
         try:
-            enforce_and_increment_usage(client, MODULE_KEYS['text-to-speech'])
+            enforce_and_increment_usage(client, MODULE_KEYS['text-to-speech'], increment_by=1)
         except Exception as e:
             return Response({"error": str(e)}, status=403)
 
@@ -246,7 +246,7 @@ class TextToGenSpeechAPI(APIView):
         request.client = client
         
         try:
-            enforce_and_increment_usage(client, MODULE_KEYS['text-to-gen-speech'])
+            enforce_and_increment_usage(client, MODULE_KEYS['text-to-gen-speech'], increment_by=1)
         except Exception as e:
             return Response({"error": str(e)}, status=403)
 
@@ -281,7 +281,7 @@ class SpeechToTextAPI(APIView):
         request.client = client
         
         try:
-            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-text'])
+            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-text'], increment_by=1)
         except Exception as e:
             return Response({"error": str(e)}, status=403)
 
@@ -304,7 +304,7 @@ class SpeechToGenTextAPI(APIView):
         request.client = client
 
         try:
-            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-gen-text'])
+            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-gen-text'], increment_by=1)
         except Exception as e:
             return Response({"error": str(e)}, status=403)
 
@@ -338,7 +338,7 @@ class SpeechToSpeechAPI(APIView):
         request.client = client
 
         try:
-            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-speech'])
+            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-speech'], increment_by=2)
         except Exception as e:
             return Response({"error": str(e)}, status=403)
 
@@ -362,7 +362,7 @@ class SpeechToGenSpeechAPI(APIView):
         request.client = client
 
         try:
-            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-gen-speech'])
+            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-gen-speech'], increment_by=2)
         except Exception as e:
             return Response({"error": str(e)}, status=403)
 

@@ -130,7 +130,7 @@ class TextToTextConsumer(AsyncWebsocketConsumer):
             return None
     
     @database_sync_to_async
-    def enforce_and_increment_usage(self, client, module_key):
+    def enforce_and_increment_usage(self, client, module_key, increment_by=2):
         plan = client.get_effective_plan()
         if not plan:
             raise Exception('Client has no subscription plan')
@@ -144,7 +144,7 @@ class TextToTextConsumer(AsyncWebsocketConsumer):
         limit = _get_daily_limit(plan, module_key)
         if limit is not None and requests_today >= int(limit):
             raise Exception('Daily request limit reached')
-        module_usage['requests_today'] = requests_today + 1
+        module_usage['requests_today'] = requests_today + increment_by
         modules_usage[module_key] = module_usage
         usage['modules'] = modules_usage
         client.usage = usage
