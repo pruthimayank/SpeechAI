@@ -40,10 +40,10 @@ export default function BillingPage() {
     const moduleMap: Record<string, string> = {
       "text-to-text": "Text to Text (LLM)",
       "text-to-speech": "Text to Audio (Text-to-Speech)",
-      "speech-to-text": "Audio to Text (Speech-to-Text)",
-      "speech-to-speech": "Audio to Audio",
       "text-to-gen-speech": "Text to Gen Speech",
+      "speech-to-text": "Audio to Text (Speech-to-Text)",
       "speech-to-gen-text": "Speech to Gen Text",
+      "speech-to-speech": "Audio to Audio (Speech-to-Speech)",
       "speech-to-gen-speech": "Speech to Gen Speech",
     };
     return modules.map((m) => moduleMap[m] || m);
@@ -176,7 +176,7 @@ export default function BillingPage() {
               </CardContent>
             </Card>
           ) : (
-            <div className="grid gap-6 md:grid-cols-2">
+            <div className="grid gap-6 md:grid-cols-3">
               {plans.map((plan, index) => {
                 const isCurrentPlan = clientSubscription?.id === plan.id;
                 const moduleFeatures = getModuleFeatures(plan.modules || []);
@@ -237,7 +237,7 @@ export default function BillingPage() {
                         variant={isCurrentPlan ? "outline" : "default"}
                         disabled={isCurrentPlan}
                       >
-                        {isCurrentPlan ? "Current Plan" : "Upgrade"}
+                        {isCurrentPlan ? "Current Plan" : "Switch"}
                       </Button>
                     </CardContent>
                   </Card>

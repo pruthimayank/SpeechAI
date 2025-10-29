@@ -60,11 +60,11 @@ export default function PlansPage() {
 
   const availableModules = [
     { value: "text-to-text", label: "Text to Text" },
-    { value: "speech-to-text", label: "Audio to Text (Speech-to-Text)" },
     { value: "text-to-speech", label: "Text to Audio (Text-to-Speech)" },
-    { value: "speech-to-speech", label: "Audio to Audio" },
     { value: "text-to-gen-speech", label: "Text to Gen Speech" },
+    { value: "speech-to-text", label: "Audio to Text (Speech-to-Text)" },
     { value: "speech-to-gen-text", label: "Speech to Gen Text" },
+    { value: "speech-to-speech", label: "Audio to Audio (Speech-to-Speech)" },
     { value: "speech-to-gen-speech", label: "Speech to Gen Speech" },
   ];
 
@@ -254,10 +254,10 @@ export default function PlansPage() {
     const moduleMap: Record<string, string> = {
       "text-to-text": "Text to Text (LLM)",
       "text-to-speech": "Text to Audio (Text-to-Speech)",
-      "speech-to-text": "Audio to Text (Speech-to-Text)",
-      "speech-to-speech": "Audio to Audio",
       "text-to-gen-speech": "Text to Gen Speech",
+      "speech-to-text": "Audio to Text (Speech-to-Text)",
       "speech-to-gen-text": "Speech to Gen Text",
+      "speech-to-speech": "Audio to Audio (Speech-to-Speech)",
       "speech-to-gen-speech": "Speech to Gen Speech",
     };
     return modules.map((m) => moduleMap[m] || m);
@@ -308,9 +308,9 @@ export default function PlansPage() {
         )}
 
         {/* Stats */}
-        <div className="grid gap-4 md:grid-cols-3">
-          {stats.map((stat) => (
-            <Card key={stat.title}>
+        <div className="grid gap-4 md:grid-cols-5">
+          {stats.map((stat, index) => (
+            <Card key={stat.title} className={index === 0 ? "md:col-span-1" : "md:col-span-2"}>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">{stat.title}</CardTitle>
                 <CreditCard className="h-4 w-4 text-muted-foreground" />
@@ -330,7 +330,7 @@ export default function PlansPage() {
             </CardContent>
           </Card>
         ) : (
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className="grid gap-6 md:grid-cols-3">
             {plans.map((plan, index) => {
               const features = getModuleFeatures(plan.modules || []);
               const perModule = (plan.limits as any)?.per_module || {};

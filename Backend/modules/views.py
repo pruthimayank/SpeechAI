@@ -16,7 +16,7 @@ http_client = httpx.Client(
     verify=False,  
     timeout=30.0
 )
-client = Groq(api_key=GROQ_API_KEY, http_client=http_client)
+groq_client = Groq(api_key=GROQ_API_KEY, http_client=http_client)
 
 # for production
 # client = Groq(api_key=GROQ_API_KEY)
@@ -39,8 +39,9 @@ def get_client_from_header(request):
     
     return request.client, None
 
-# ----- USAGE / LIMITS HELPERS -----
-
+# ===========================
+#  USAGE / LIMIT HELPERS
+# ===========================
 MODULE_KEYS = {
     'text-to-text': 'text-to-text',
     'text-to-speech': 'text-to-speech',
@@ -124,13 +125,15 @@ def enforce_and_increment_usage(client: CustomClient, module_key: str):
     client.usage = usage
     client.save(update_fields=['usage'])
 
-# ----- MODULES HELPERS -----
+# ===========================
+#  MODULE IMPLEMENTATIONS
+# ===========================
 
 # requests : 30/minute and 14.4K/day
 # tokens : 6K/minute and 500K/day
 def generate_text_to_text(prompt, system_role):
     try: 
-        completion = client.chat.completions.create(
+        completion = groq_client.chat.completions.create(
             model="llama-3.1-8b-instant",
             messages=[
                 {"role": "system", "content": system_role},
@@ -149,18 +152,15 @@ def generate_text_to_text(prompt, system_role):
 # Tokens : 1.2K/minute and 3.6K/day
 def generate_text_to_speech(prompt, voice):
     try:
-        response = client.audio.speech.create(
+        response = groq_client.audio.speech.create(
             model="playai-tts",
             voice=voice,
             input=prompt,
             response_format="wav"
         )
-
         audio_bytes = response.read()
         audio_base64 = base64.b64encode(audio_bytes).decode("utf-8")
-
-        return { "audio_base64": audio_base64 }
-
+        return {"audio_base64": audio_base64}
     except Exception as e:
         raise Exception(f"Speech generation failed: {str(e)}")
 
@@ -168,7 +168,7 @@ def generate_text_to_speech(prompt, voice):
 def generate_speech_to_text(file):
     try:
         file_content = file.read()
-        response = client.audio.transcriptions.create(
+        response = groq_client.audio.transcriptions.create(
             model="whisper-large-v3",
             file=("audio.wav", io.BytesIO(file_content))
         )
@@ -176,7 +176,9 @@ def generate_speech_to_text(file):
     except Exception as e:
         raise Exception(f"Transcription failed: {str(e)}")
 
-# APIs
+# ===========================
+#  APIs IMPLEMENTATIONS
+# ===========================
 
 # ----- TEXT TO TEXT -----
 class TextToTextAPI(APIView):
@@ -209,7 +211,6 @@ class TextToTextAPI(APIView):
         try:
             output = generate_text_to_text(prompt, system_role)
             return Response({"response": output}, status=200)
-
         except Exception as e:
             return Response({"error": str(e)}, status=500)
 
@@ -232,7 +233,7 @@ class TextToSpeechAPI(APIView):
 
         try:
             audio_data = generate_text_to_speech(prompt, "Thunder-PlayAI")
-            return Response({"audio": f"data:audio/wav;base64,{audio_data['audio_base64']}",}, status=200)
+            return Response({"audio": f"data:audio/wav;base64,{audio_data['audio_base64']}"}, status=200)
         except Exception as e:
             return Response({"error": str(e)}, status=500)
 
