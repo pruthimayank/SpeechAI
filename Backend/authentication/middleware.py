@@ -40,9 +40,10 @@ class TokenAuthMiddleware:
                         session = CustomSession.objects.get(auth_token=token)
                         if session.is_valid():
                             session.requests_count += 1
+                            session.last_request_at = datetime.utcnow()
                             session.save(update_fields=['requests_count', 'last_request_at'])
                     except CustomSession.DoesNotExist:
-                        pass  # Session not found, proceed anyway
+                        pass
                     
                     request.client = client
                     
