@@ -176,7 +176,9 @@ def generate_speech_to_text(file):
     except Exception as e:
         raise Exception(f"Transcription failed: {str(e)}")
 
-# APIs
+# ===========================
+#  APIs IMPLEMENTATIONS
+# ===========================
 
 # ----- TEXT TO TEXT -----
 class TextToTextAPI(APIView):
