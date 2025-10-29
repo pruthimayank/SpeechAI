@@ -7,10 +7,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Copy, Download, Share2, Sparkles, Loader2 } from "lucide-react";
+import { Copy, Download, Share2, Sparkles, Loader2, Wifi, WifiOff } from "lucide-react";
 import { textToText } from "@/lib/aiModulesApi";
 import { useClientAuth } from "@/hooks/useClientAuth";
 import { Toast, useToast } from "@/components/ui/toast";
+import { useWebSocket } from "@/hooks/useWebSocket";
 
 export default function TextToTextPage() {
   // Authentication
@@ -21,30 +22,107 @@ export default function TextToTextPage() {
   const [role, setRole] = useState("general");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [useLiveMode, setUseLiveMode] = useState(true); // Toggle for WebSocket vs REST
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [messages, setMessages] = useState<Array<{role: string, content: string}>>([]); // Conversation history
   
   // Toast notifications
   const { show: showToast, message: toastMessage, showToast: displayToast, hideToast } = useToast();
+  
+  // WebSocket connection - connect when live mode is enabled
+  const { isConnected, error: wsError, connect: wsConnect, send: wsSend } = useWebSocket({
+    url: "/ws/text-to-text/",
+    onMessage: (data) => {
+      if (data.type === 'start') {
+        setIsStreaming(true);
+        setOutputText("");
+      } else if (data.type === 'chunk') {
+        setOutputText(prev => prev + data.content);
+      } else if (data.type === 'done') {
+        setIsStreaming(false);
+        setIsLoading(false);
+        if (data.full_response) {
+          setOutputText(data.full_response);
+          // Update messages history if provided
+          if (data.messages && Array.isArray(data.messages)) {
+            setMessages(data.messages);
+          }
+        }
+      } else if (data.type === 'error') {
+        setIsStreaming(false);
+        setIsLoading(false);
+        setError(data.message);
+        displayToast(data.message);
+      }
+    },
+    onError: () => {
+      setIsStreaming(false);
+      setIsLoading(false);
+      displayToast("WebSocket connection error");
+    },
+    autoConnect: false, // Connect manually
+  });
+  
+  // Connect WebSocket when live mode is enabled
+  useEffect(() => {
+    if (useLiveMode && !isConnected) {
+      wsConnect();
+    }
+  }, [useLiveMode, isConnected, wsConnect]);
 
   const handleConvert = async () => {
     if (!inputText.trim()) return;
 
     setIsLoading(true);
     setError("");
+    setOutputText("");
     
-    try {
-      // Call the secure API (no API key needed - backend adds it!)
-      const response = await textToText({
-        prompt: inputText,
-        system_role: `You are a ${role} AI assistant. Please respond to the following query in a helpful and informative manner.`,
-      });
+    if (useLiveMode) {
+      // Try to connect if not connected
+      if (!isConnected) {
+        wsConnect();
+        // Wait a bit for connection
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
       
-      setOutputText(response.response);
-    } catch (error: any) {
-      console.error("Conversion error:", error);
-      setError(error.message || "Unable to convert text. Please try again.");
-      setOutputText("");
-    } finally {
-      setIsLoading(false);
+      if (isConnected) {
+        // Use WebSocket for live streaming with message history
+        setIsStreaming(true);
+        const sent = wsSend({
+          messages: [...messages, {role: "user", content: inputText}], // Append new user message
+          system_role: `You are a ${role} AI assistant. Please respond to the following query in a helpful and informative manner.`,
+        });
+        
+        if (!sent) {
+          setError("Failed to send message. WebSocket not connected.");
+          setIsLoading(false);
+          setIsStreaming(false);
+        }
+        return; // Don't fall through to REST API
+      } else {
+        // Connection failed, fall back
+        setError("WebSocket connection failed. Falling back to REST API.");
+        setUseLiveMode(false);
+        // Fall through to REST API
+      }
+    }
+    
+    if (!useLiveMode || !isConnected) {
+      // Use REST API as fallback
+      try {
+        const response = await textToText({
+          prompt: inputText,
+          system_role: `You are a ${role} AI assistant. Please respond to the following query in a helpful and informative manner.`,
+        });
+        
+        setOutputText(response.response);
+        setIsLoading(false);
+      } catch (error: any) {
+        console.error("Conversion error:", error);
+        setError(error.message || "Unable to convert text. Please try again.");
+        setOutputText("");
+        setIsLoading(false);
+      }
     }
   };
 
@@ -154,34 +232,78 @@ export default function TextToTextPage() {
                   disabled={isLoading}
                 />
                 <div className="flex justify-between items-center">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setInputText("");
-                      setError("");
-                    }}
-                    disabled={isLoading}
-                  >
-                    Clear
-                  </Button>
-                  <Button
-                    onClick={handleConvert}
-                    disabled={isLoading || !inputText.trim()}
-                    className="gap-2"
-                  >
-                    {isLoading ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        Processing...
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="h-4 w-4" />
-                        Generate Response
-                      </>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setInputText("");
+                        setError("");
+                        setOutputText("");
+                        setMessages([]); // Clear conversation history
+                      }}
+                      disabled={isLoading || isStreaming}
+                    >
+                      Clear All
+                    </Button>
+                    {messages.length > 0 && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setMessages([]);
+                          setOutputText("");
+                        }}
+                        disabled={isLoading || isStreaming}
+                      >
+                        Clear History
+                      </Button>
                     )}
-                  </Button>
+                    <div className="flex items-center gap-2 text-sm">
+                      {useLiveMode ? (
+                        isConnected ? (
+                          <span className="flex items-center gap-1 text-green-600 dark:text-green-400">
+                            <Wifi className="h-4 w-4" />
+                            Live Mode
+                          </span>
+                        ) : (
+                          <span className="flex items-center gap-1 text-red-600 dark:text-red-400">
+                            <WifiOff className="h-4 w-4" />
+                            Offline
+                          </span>
+                        )
+                      ) : (
+                        <span className="text-muted-foreground">Standard Mode</span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setUseLiveMode(!useLiveMode)}
+                      disabled={isLoading || isStreaming}
+                    >
+                      {useLiveMode ? "Switch to Standard" : "Switch to Live"}
+                    </Button>
+                    <Button
+                      onClick={handleConvert}
+                      disabled={isLoading || isStreaming || !inputText.trim()}
+                      className="gap-2"
+                    >
+                      {isLoading || isStreaming ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          {isStreaming ? "Streaming..." : "Processing..."}
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="h-4 w-4" />
+                          Generate Response
+                        </>
+                      )}
+                    </Button>
+                  </div>
                 </div>
               </div>
             </div>

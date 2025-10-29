@@ -2,7 +2,7 @@ from django.utils import timezone
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from authentication.models import CustomSession
-from .models import CustomClient
+from .models import CustomClient, SubscriptionPurchase
 from .serializers import ClientSerializer
 from customAdmin.models import SubscriptionPlan
 from datetime import datetime, timedelta
@@ -63,6 +63,15 @@ class ClientAPI(APIView):
             client.generate_api_key()
             # Initialize daily usage tracking on create
             client.usage = { 'last_reset': datetime.utcnow().strftime('%Y-%m-%d'), 'modules': {} }
+            
+            # Set subscription expiry: Free plan never expires, paid plans expire in 30 days
+            if plan:
+                client.subscription_purchased_at = datetime.utcnow()
+                if plan.name.lower() == 'free':
+                    client.subscription_expires_at = None  # Free never expires
+                else:
+                    client.subscription_expires_at = datetime.utcnow() + timedelta(days=30)
+            
             client.save()
             return Response(ClientSerializer(client).data, status=201)
 
@@ -108,9 +117,28 @@ class ClientAPI(APIView):
         if plan_id:
             try:
                 plan = SubscriptionPlan.objects.get(id=plan_id)
-                client.subscription_plan = plan
+                # If changing plans, reset expiry appropriately
+                if client.subscription_plan != plan:
+                    client.subscription_plan = plan
+                    if plan.name.lower() == 'free':
+                        client.subscription_expires_at = None
+                    elif not client.subscription_expires_at:
+                        # Set expiry if not set
+                        client.subscription_expires_at = datetime.utcnow() + timedelta(days=30)
             except SubscriptionPlan.DoesNotExist:
                 return Response({"error": "Subscription plan not found"}, status=404)
+        
+        # Allow admin to manually set expiry
+        expires_at_str = request.data.get('subscription_expires_at')
+        if expires_at_str:
+            try:
+                # Parse ISO format datetime string
+                if isinstance(expires_at_str, str):
+                    client.subscription_expires_at = datetime.fromisoformat(expires_at_str.replace('Z', '+00:00'))
+                else:
+                    return Response({"error": "subscription_expires_at must be a string in ISO format"}, status=400)
+            except ValueError:
+                return Response({"error": "Invalid subscription_expires_at format. Use ISO format (e.g., 2024-12-31T23:59:59Z)."}, status=400)
 
         try:
             client.save()
@@ -135,9 +163,13 @@ class ClientAPI(APIView):
 
 class GetUsageAPI(APIView):
     def get(self, request):
-        if not getattr(request, 'client', None):
+        client = getattr(request, 'client', None)
+        if not client:
             return Response({"error": "Unauthorized"}, status=403)
-            
+        
+        # Check and auto-switch to Free if expired
+        effective_plan = client.get_effective_plan()
+        
         usage = client.usage or {}
         today = datetime.utcnow().strftime('%Y-%m-%d')
         if usage.get('last_reset') != today:
@@ -146,10 +178,14 @@ class GetUsageAPI(APIView):
             client.save(update_fields=['usage'])
 
         return Response({
-            'plan': client.subscription_plan.name if client.subscription_plan else None,
-            'limits': client.subscription_plan.limits if client.subscription_plan else {},
-            'modules_enabled': client.subscription_plan.modules if client.subscription_plan else [],
+            'plan_id': effective_plan.id if effective_plan else None,
+            'plan': effective_plan.name if effective_plan else None,
+            'limits': effective_plan.limits if effective_plan else {},
+            'modules_enabled': effective_plan.modules if effective_plan else [],
             'usage': usage,
+            'subscription_expires_at': client.subscription_expires_at.isoformat() if client.subscription_expires_at else None,
+            'subscription_purchased_at': client.subscription_purchased_at.isoformat() if client.subscription_purchased_at else None,
+            'is_subscription_expired': client.is_subscription_expired(),
         }, status=200)
 
 
@@ -176,34 +212,213 @@ class GetSessionInfoAPI(APIView):
                 'requests_count': session.requests_count,
                 'last_request_at': fmt(session.last_request_at),
                 'is_valid': session.is_valid(),
+                'is_expired': session.is_expired(),
             }, status=200)
         except CustomSession.DoesNotExist:
             return Response({'error': 'Session not found'}, status=404)
 
-class SwitchPlanAPI(APIView):
+
+class PurchasePlanAPI(APIView):
+    """Client submits a purchase request with billing details (requires admin approval)"""
     def post(self, request):
         client = getattr(request, 'client', None)
         if not client:
             return Response({"error": "Unauthorized"}, status=403)
         
-        plan_id = request.data.get("plan_id")
+        plan_id = request.data.get('plan_id')
         if not plan_id:
             return Response({"error": "plan_id is required"}, status=400)
-
+        
         try:
-            new_plan = SubscriptionPlan.objects.get(pk=plan_id)
+            plan = SubscriptionPlan.objects.get(id=plan_id)
         except SubscriptionPlan.DoesNotExist:
             return Response({"error": "Subscription plan not found"}, status=404)
-
-        # Optional: check if switching plan is allowed
-
-        client.subscription_plan = new_plan
-        client.save(update_fields=['subscription_plan'])
-
+        
+        if not plan.active:
+            return Response({"error": "This plan is not active"}, status=400)
+        
+        # Check if already on this plan
+        if client.subscription_plan and client.subscription_plan.id == plan.id:
+            return Response({
+                "message": "You are already subscribed to this plan",
+                "client": ClientSerializer(client).data,
+            }, status=200)
+        
+        # Free plan can be switched directly without approval
+        if plan.name.lower() == 'free':
+            client._switch_to_plan(plan, auto_switch=False)
+            return Response({
+                "message": f"Successfully switched to {plan.name} plan",
+                "client": ClientSerializer(client).data,
+                "plan": plan.name,
+            }, status=200)
+        
+        # For paid plans, require billing details and admin approval
+        billing_name = request.data.get('billing_name')
+        billing_email = request.data.get('billing_email')
+        billing_address = request.data.get('billing_address')
+        billing_city = request.data.get('billing_city')
+        billing_state = request.data.get('billing_state')
+        billing_zip = request.data.get('billing_zip')
+        billing_country = request.data.get('billing_country')
+        payment_method = request.data.get('payment_method')
+        payment_reference = request.data.get('payment_reference', '')
+        additional_notes = request.data.get('additional_notes', '')
+        
+        # Validate required billing fields
+        required_fields = {
+            'billing_name': billing_name,
+            'billing_email': billing_email,
+            'billing_address': billing_address,
+            'billing_city': billing_city,
+            'billing_state': billing_state,
+            'billing_zip': billing_zip,
+            'billing_country': billing_country,
+            'payment_method': payment_method,
+        }
+        
+        missing = [k.replace('_', ' ').title() for k, v in required_fields.items() if not v]
+        if missing:
+            return Response({"error": f"Missing required fields: {', '.join(missing)}"}, status=400)
+        
+        # Check if there's already a pending purchase for this plan
+        existing_pending = SubscriptionPurchase.objects.filter(
+            client=client,
+            plan=plan,
+            status='pending'
+        ).first()
+        
+        if existing_pending:
+            return Response({
+                "message": "You already have a pending purchase request for this plan",
+                "purchase_id": existing_pending.id,
+                "status": "pending"
+            }, status=200)
+        
+        # Create pending purchase
+        purchase = SubscriptionPurchase.objects.create(
+            client=client,
+            plan=plan,
+            status='pending',
+            billing_name=billing_name,
+            billing_email=billing_email,
+            billing_address=billing_address,
+            billing_city=billing_city,
+            billing_state=billing_state,
+            billing_zip=billing_zip,
+            billing_country=billing_country,
+            payment_method=payment_method,
+            payment_reference=payment_reference,
+            additional_notes=additional_notes,
+        )
+        
         return Response({
-            "message": "Subscription plan switched successfully.",
-            "client_id": client.id,
-            "new_plan": new_plan.name,
-            "limits": getattr(new_plan, 'limits', {}),
-            "modules_enabled": getattr(new_plan, 'modules', []),
+            "message": "Purchase request submitted successfully. Waiting for admin approval.",
+            "purchase_id": purchase.id,
+            "status": "pending",
+            "plan": plan.name,
+            "price": str(plan.price),
+        }, status=201)
+
+
+class GetPurchaseRequestsAPI(APIView):
+    """Client can view their purchase requests"""
+    def get(self, request):
+        client = getattr(request, 'client', None)
+        if not client:
+            return Response({"error": "Unauthorized"}, status=403)
+        
+        purchases = SubscriptionPurchase.objects.filter(client=client).order_by('-submitted_at')
+        
+        return Response({
+            "purchases": [
+                {
+                    "id": p.id,
+                    "plan": p.plan.name if p.plan else None,
+                    "plan_id": p.plan.id if p.plan else None,
+                    "status": p.status,
+                    "submitted_at": p.submitted_at.isoformat(),
+                    "reviewed_at": p.reviewed_at.isoformat() if p.reviewed_at else None,
+                    "admin_notes": p.admin_notes,
+                }
+                for p in purchases
+            ]
+        }, status=200)
+
+
+class GetSubscriptionHistoryAPI(APIView):
+    """Get subscription history for a client"""
+    def get(self, request):
+        client = getattr(request, 'client', None)
+        if not client:
+            return Response({"error": "Unauthorized"}, status=403)
+        
+        from .models import SubscriptionHistory
+        
+        history = SubscriptionHistory.objects.filter(client=client).order_by('-purchased_at')[:20]
+        
+        return Response({
+            "history": [
+                {
+                    "plan": h.plan.name if h.plan else "None",
+                    "plan_id": h.plan.id if h.plan else None,
+                    "purchased_at": h.purchased_at.isoformat(),
+                    "auto_switched": h.auto_switched,
+                }
+                for h in history
+            ],
+            "current_plan": client.subscription_plan.name if client.subscription_plan else None,
+            "expires_at": client.subscription_expires_at.isoformat() if client.subscription_expires_at else None,
+        }, status=200)
+
+
+class RenewSubscriptionAPI(APIView):
+    """Renew/extend current subscription"""
+    def post(self, request):
+        client = getattr(request, 'client', None)
+        if not client:
+            return Response({"error": "Unauthorized"}, status=403)
+        
+        if not client.subscription_plan:
+            return Response({"error": "No active subscription to renew"}, status=400)
+        
+        # Extend by 30 days (or use current expiry + 30 if exists)
+        if client.subscription_expires_at:
+            client.subscription_expires_at = client.subscription_expires_at + timedelta(days=30)
+        else:
+            client.subscription_expires_at = datetime.utcnow() + timedelta(days=30)
+        
+        client.subscription_purchased_at = datetime.utcnow()
+        client.save()
+        
+        return Response({
+            "message": f"Subscription renewed. New expiry: {client.subscription_expires_at.isoformat()}",
+            "expires_at": client.subscription_expires_at.isoformat(),
+        }, status=200)
+
+
+class CancelSubscriptionAPI(APIView):
+    """Cancel subscription and switch to Free plan"""
+    def post(self, request):
+        client = getattr(request, 'client', None)
+        if not client:
+            return Response({"error": "Unauthorized"}, status=403)
+        
+        free_plan = SubscriptionPlan.objects.filter(name__iexact="Free").first()
+        if not free_plan:
+            return Response({"error": "Free plan not found. Contact admin."}, status=404)
+        
+        if client.subscription_plan and client.subscription_plan.id == free_plan.id:
+            return Response({
+                "message": "You are already on the Free plan"
+            }, status=200)
+        
+        # Switch to Free (this resets usage)
+        client._switch_to_plan(free_plan, auto_switch=False)
+        client.subscription_expires_at = None  # Free never expires
+        client.save()
+        
+        return Response({
+            "message": "Subscription cancelled. Switched to Free plan.",
+            "client": ClientSerializer(client).data,
         }, status=200)

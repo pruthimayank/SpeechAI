@@ -7,12 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Upload, Play, Pause, Download, FileAudio, Sparkles, RefreshCw, Mic, Loader2 } from "lucide-react";
+import { Upload, Play, Pause, Download, FileAudio, Sparkles, RefreshCw, Mic, Loader2, Wifi, WifiOff } from "lucide-react";
 import { useDropzone } from "react-dropzone";
 import { Slider } from "@/components/ui/slider";
 import { Toast, useToast } from "@/components/ui/toast";
 import { speechToGenSpeech } from "@/lib/aiModulesApi";
 import { useClientAuth } from "@/hooks/useClientAuth";
+import { useWebSocket } from "@/hooks/useWebSocket";
 
 export default function SpeechToSpeechPage() {
   // Authentication
@@ -43,10 +44,58 @@ export default function SpeechToSpeechPage() {
   const [sourceDuration, setSourceDuration] = useState(0);
   const [transformedCurrentTime, setTransformedCurrentTime] = useState(0);
   const [transformedDuration, setTransformedDuration] = useState(0);
+  const [transcript, setTranscript] = useState("");
+  const [useLiveMode, setUseLiveMode] = useState(true);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [messages, setMessages] = useState<Array<{role: string, content: string}>>([]); // Conversation history
   const audioRef = useRef<HTMLAudioElement>(null);
   const sourceAudioRef = useRef<HTMLAudioElement>(null);
   const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const { show: showToast, message: toastMessage, showToast: displayToast, hideToast } = useToast();
+  
+  // WebSocket connection for speech-to-speech
+  const { isConnected, connect: wsConnect, send: wsSend } = useWebSocket({
+    url: "/ws/speech-to-speech/",
+    onMessage: (data) => {
+      if (data.type === 'start') {
+        setIsStreaming(true);
+        setTranscript("");
+        setTransformedAudioUrl("");
+      } else if (data.type === 'transcript') {
+        setTranscript(data.transcript);
+      } else if (data.type === 'audio') {
+        setTransformedAudioUrl(data.audio);
+        if (data.transcript) {
+          setTranscript(data.transcript);
+        }
+        // Update messages history if provided
+        if (data.messages && Array.isArray(data.messages)) {
+          setMessages(data.messages);
+        }
+      } else if (data.type === 'done') {
+        setIsStreaming(false);
+        setIsLoading(false);
+      } else if (data.type === 'error') {
+        setIsStreaming(false);
+        setIsLoading(false);
+        setError(data.message);
+        displayToast(data.message);
+      }
+    },
+    onError: () => {
+      setIsStreaming(false);
+      setIsLoading(false);
+      displayToast("WebSocket connection error");
+    },
+    autoConnect: false,
+  });
+  
+  // Connect WebSocket when live mode is enabled
+  useEffect(() => {
+    if (useLiveMode && !isConnected) {
+      wsConnect();
+    }
+  }, [useLiveMode, isConnected, wsConnect]);
 
   useEffect(() => {
     // Load saved custom voices from localStorage
@@ -91,16 +140,70 @@ export default function SpeechToSpeechPage() {
 
     setIsLoading(true);
     setError("");
+    setTransformedAudioUrl("");
+    setTranscript("");
     
-    try {
-      const response = await speechToGenSpeech(sourceFile, role);
-      setTransformedAudioUrl(response.audio);
-    } catch (error: any) {
-      console.error("Transformation error:", error);
-      setError(error.message || "Unable to transform speech. Please try again.");
-      setTransformedAudioUrl("");
-    } finally {
-      setIsLoading(false);
+    // Convert file to base64 for WebSocket
+    const fileToBase64 = (file: File): Promise<string> => {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const base64 = (reader.result as string).split(',')[1]; // Remove data:audio/...;base64, prefix
+          resolve(base64);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    };
+    
+    if (useLiveMode) {
+      // Try to connect if not connected
+      if (!isConnected) {
+        wsConnect();
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      
+      if (isConnected) {
+        try {
+          // Convert file to base64
+          const audioBase64 = await fileToBase64(sourceFile);
+          
+          // Send via WebSocket with message history
+          const sent = wsSend({
+            type: 'audio',
+            audio: audioBase64,
+            messages: messages || [], // Include conversation history if available
+          });
+          
+          if (!sent) {
+            setError("Failed to send audio. WebSocket not connected.");
+            setIsLoading(false);
+          }
+          return; // Don't fall through to REST API
+        } catch (error: any) {
+          setError(error.message || "Failed to process audio");
+          setIsLoading(false);
+          return;
+        }
+      } else {
+        // Connection failed, fall back
+        setError("WebSocket connection failed. Falling back to REST API.");
+        setUseLiveMode(false);
+      }
+    }
+    
+    // Use REST API as fallback
+    if (!useLiveMode || !isConnected) {
+      try {
+        const response = await speechToGenSpeech(sourceFile, role);
+        setTransformedAudioUrl(response.audio);
+        setIsLoading(false);
+      } catch (error: any) {
+        console.error("Transformation error:", error);
+        setError(error.message || "Unable to transform speech. Please try again.");
+        setTransformedAudioUrl("");
+        setIsLoading(false);
+      }
     }
   };
 

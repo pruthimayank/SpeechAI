@@ -6,34 +6,115 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Check, Download, CreditCard, Calendar, Loader2, AlertCircle } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useClientAuth } from "@/hooks/useClientAuth";
-import { getAllPlans, type SubscriptionPlan } from "@/lib/plansApi";
+import { 
+  getAllPlans, 
+  purchasePlan, 
+  renewSubscription, 
+  cancelSubscription,
+  getUsage,
+  type SubscriptionPlan 
+} from "@/lib/plansApi";
+import { Toast, useToast } from "@/components/ui/toast";
 
 export default function BillingPage() {
   // Authentication
+  const router = useRouter();
   const { user: authUser, loading: authLoading } = useClientAuth(true);
+  const { show: showToast, message: toastMessage, showToast: displayToast, hideToast } = useToast();
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [usageData, setUsageData] = useState<any>(null);
+  const [processing, setProcessing] = useState(false);
 
   useEffect(() => {
-    async function fetchPlans() {
+    async function fetchData() {
       if (authLoading || !authUser) return;
       
       try {
         setLoading(true);
-        const data = await getAllPlans();
-        setPlans(data);
+        const [plansData, usageResponse] = await Promise.all([
+          getAllPlans(),
+          getUsage().catch(() => null)
+        ]);
+        setPlans(plansData);
+        setUsageData(usageResponse);
       } catch (err: any) {
-        setError(err.message || "Failed to fetch plans");
-        console.error("Error fetching plans:", err);
+        setError(err.message || "Failed to fetch data");
+        console.error("Error fetching data:", err);
       } finally {
         setLoading(false);
       }
     }
 
-    fetchPlans();
-  }, [authLoading, authUser]);
+    fetchData();
+  }, [authLoading, authUser?.email]); // Use stable identifier instead of whole object
+
+  const handlePurchasePlan = async (planId: number) => {
+    if (processing) return;
+    
+    // Find the plan to check if it's Free or paid
+    const selectedPlan = plans.find((p) => p.id === planId);
+    
+    // If Free plan, purchase directly. Otherwise, navigate to billing details page
+    if (selectedPlan && selectedPlan.name.toLowerCase() === 'free') {
+      try {
+        setProcessing(true);
+        const result = await purchasePlan(planId);
+        displayToast(result.message || "Plan purchased successfully!");
+        setTimeout(() => window.location.reload(), 1500);
+      } catch (err: any) {
+        displayToast(err.message || "Failed to purchase plan");
+      } finally {
+        setProcessing(false);
+      }
+    } else {
+      // Navigate to billing details page for paid plans
+      router.push(`/billing/purchase?planId=${planId}`);
+    }
+  };
+
+  const handleRenewSubscription = async () => {
+    if (processing) return;
+    try {
+      setProcessing(true);
+      const result = await renewSubscription();
+      displayToast(result.message || "Subscription renewed successfully!");
+      setTimeout(() => window.location.reload(), 1500);
+    } catch (err: any) {
+      displayToast(err.message || "Failed to renew subscription");
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handleCancelSubscription = async () => {
+    if (!confirm("Are you sure you want to cancel your subscription? You will be switched to the Free plan.")) {
+      return;
+    }
+    if (processing) return;
+    try {
+      setProcessing(true);
+      const result = await cancelSubscription();
+      displayToast(result.message || "Subscription cancelled successfully!");
+      setTimeout(() => window.location.reload(), 1500);
+    } catch (err: any) {
+      displayToast(err.message || "Failed to cancel subscription");
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const formatDate = (dateString: string | null) => {
+    if (!dateString) return "Never";
+    try {
+      return new Date(dateString).toLocaleDateString();
+    } catch {
+      return dateString;
+    }
+  };
 
   // Helper function to get module features from modules array (aligned with admin panel)
   const getModuleFeatures = (modules: string[]) => {
@@ -120,8 +201,45 @@ export default function BillingPage() {
                       ${clientSubscription.price}/month
                     </p>
                   </div>
-                  <Badge variant="default">Active</Badge>
+                  {clientSubscription.name !== "Free" && (
+                    <Badge variant={usageData?.is_subscription_expired ? "destructive" : "default"}>
+                      {usageData?.is_subscription_expired ? "Expired" : "Active"}
+                    </Badge>
+                  )}
                 </div>
+                  
+                    {/* Subscription Expiry Info */}
+                    {usageData && clientSubscription.name !== "Free" && (
+                      <div className="pt-2 border-t">
+                        <div className="flex items-center gap-2 text-sm">
+                          <Calendar className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-muted-foreground">Expires:</span>
+                          <span className={usageData.is_subscription_expired ? "text-red-600 font-semibold" : ""}>
+                            {formatDate(usageData.subscription_expires_at)}
+                          </span>
+                        </div>
+                    
+                    {usageData.subscription_expires_at && !usageData.is_subscription_expired && (
+                      <div className="mt-2 flex gap-2">
+                        <Button 
+                          size="sm" 
+                          onClick={handleRenewSubscription}
+                          disabled={processing}
+                        >
+                          {processing ? <Loader2 className="h-4 w-4 animate-spin" /> : "Renew Subscription"}
+                        </Button>
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          onClick={handleCancelSubscription}
+                          disabled={processing}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
                 
                 {/* Plan Features (admin-style) */}
                 <div className="pt-4 border-t">
@@ -235,9 +353,16 @@ export default function BillingPage() {
                       <Button
                         className="w-full"
                         variant={isCurrentPlan ? "outline" : "default"}
-                        disabled={isCurrentPlan}
+                        disabled={isCurrentPlan || processing}
+                        onClick={() => !isCurrentPlan && handlePurchasePlan(plan.id)}
                       >
-                        {isCurrentPlan ? "Current Plan" : "Switch"}
+                        {processing ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : isCurrentPlan ? (
+                          "Current Plan"
+                        ) : (
+                          plan.name.toLowerCase() === 'free' ? "Switch to Free" : "Purchase Plan"
+                        )}
                       </Button>
                     </CardContent>
                   </Card>
@@ -247,6 +372,7 @@ export default function BillingPage() {
           )}
         </div>
       </div>
+      <Toast message={toastMessage} show={showToast} onClose={hideToast} />
     </DashboardLayout>
   );
 }

@@ -19,6 +19,8 @@ export interface Client {
     modules: string[];
     active: boolean;
   };
+  subscription_purchased_at?: string;
+  subscription_expires_at?: string;
   auth_token?: string;
   is_active?: boolean;
 }
@@ -36,6 +38,7 @@ export interface UpdateClientRequest {
   email?: string;
   password?: string;
   subscription_plan_id?: number;
+  subscription_expires_at?: string; // ISO format datetime string
   is_active?: boolean;
 }
 

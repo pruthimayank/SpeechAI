@@ -26,6 +26,7 @@ INSTALLED_APPS = [
 
     'rest_framework',
     'corsheaders',
+    'channels',
 
     "authentication",
     "customAdmin",
@@ -33,6 +34,8 @@ INSTALLED_APPS = [
 
     "modules",
 ]
+
+ASGI_APPLICATION = "backend.asgi.application"
 
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware', 

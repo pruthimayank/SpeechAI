@@ -19,7 +19,7 @@ http_client = httpx.Client(
 groq_client = Groq(api_key=GROQ_API_KEY, http_client=http_client)
 
 # for production
-# client = Groq(api_key=GROQ_API_KEY)
+# groq_client = Groq(api_key=GROQ_API_KEY)
 
 def get_client_from_header(request):
     if not getattr(request, 'client', None):
@@ -99,9 +99,9 @@ def _get_daily_limit(plan: SubscriptionPlan, module_key: str) -> int | None:
 
     return None
 
-def enforce_and_increment_usage(client: CustomClient, module_key: str):
-    # Ensure plan exists
-    plan = client.subscription_plan
+def enforce_and_increment_usage(client: CustomClient, module_key: str, increment_by):
+    # Get effective plan (auto-switches to Free if expired)
+    plan = client.get_effective_plan()
     if not plan:
         raise Exception('Client has no subscription plan')
     # Check module access
@@ -114,12 +114,12 @@ def enforce_and_increment_usage(client: CustomClient, module_key: str):
     modules_usage = usage.setdefault('modules', {})
     module_usage = modules_usage.setdefault(module_key, {})
     requests_today = int(module_usage.get('requests_today', 0))
-    # Check limit
+    # Check limit - ensure we don't exceed limit after increment
     limit = _get_daily_limit(plan, module_key)
-    if limit is not None and requests_today >= int(limit):
+    if limit is not None and (requests_today + increment_by) > int(limit):
         raise Exception('Daily request limit reached')
     # Increment and persist
-    module_usage['requests_today'] = requests_today + 1
+    module_usage['requests_today'] = requests_today + increment_by
     modules_usage[module_key] = module_usage
     usage['modules'] = modules_usage
     client.usage = usage
@@ -189,7 +189,7 @@ class TextToTextAPI(APIView):
         request.client = client
 
         try:
-            enforce_and_increment_usage(client, MODULE_KEYS['text-to-text'])
+            enforce_and_increment_usage(client, MODULE_KEYS['text-to-text'], increment_by=1)
         except Exception as e:
             return Response({"error": str(e)}, status=403)
 
@@ -223,7 +223,7 @@ class TextToSpeechAPI(APIView):
         request.client = client
         
         try:
-            enforce_and_increment_usage(client, MODULE_KEYS['text-to-speech'])
+            enforce_and_increment_usage(client, MODULE_KEYS['text-to-speech'], increment_by=1)
         except Exception as e:
             return Response({"error": str(e)}, status=403)
 
@@ -246,7 +246,7 @@ class TextToGenSpeechAPI(APIView):
         request.client = client
         
         try:
-            enforce_and_increment_usage(client, MODULE_KEYS['text-to-gen-speech'])
+            enforce_and_increment_usage(client, MODULE_KEYS['text-to-gen-speech'], increment_by=1)
         except Exception as e:
             return Response({"error": str(e)}, status=403)
 
@@ -281,7 +281,7 @@ class SpeechToTextAPI(APIView):
         request.client = client
         
         try:
-            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-text'])
+            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-text'], increment_by=1)
         except Exception as e:
             return Response({"error": str(e)}, status=403)
 
@@ -304,7 +304,7 @@ class SpeechToGenTextAPI(APIView):
         request.client = client
 
         try:
-            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-gen-text'])
+            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-gen-text'], increment_by=1)
         except Exception as e:
             return Response({"error": str(e)}, status=403)
 
@@ -338,7 +338,7 @@ class SpeechToSpeechAPI(APIView):
         request.client = client
 
         try:
-            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-speech'])
+            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-speech'], increment_by=2)
         except Exception as e:
             return Response({"error": str(e)}, status=403)
 
@@ -362,7 +362,7 @@ class SpeechToGenSpeechAPI(APIView):
         request.client = client
 
         try:
-            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-gen-speech'])
+            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-gen-speech'], increment_by=2)
         except Exception as e:
             return Response({"error": str(e)}, status=403)
 
@@ -387,3 +387,46 @@ class SpeechToGenSpeechAPI(APIView):
             return Response({"audio": f"data:audio/wav;base64,{audio_data['audio_base64']}", "response": response}, status=200)
         except Exception as e:
             return Response({"error": str(e)}, status=500)
+# ===========================
+#  WEBSOCKET HELPER FUNCTIONS
+# ===========================
+
+def process_speech_to_gen_speech(client: CustomClient, audio_file, system_role, messages=None):
+    """
+    Process speech-to-generated-speech with usage tracking and subscription checks.
+    Used by WebSocket consumers.
+    
+    Returns: (transcript, generated_text, audio_base64)
+    Raises: Exception if limits exceeded or module not enabled
+    """
+    # Enforce usage limits BEFORE processing - WebSocket services count as +2 usage
+    enforce_and_increment_usage(client, MODULE_KEYS['speech-to-gen-speech'], increment_by=2)
+    
+    # Step 1: Speech to Text
+    transcript = generate_speech_to_text(audio_file)
+    
+    # Step 2: Generate text using AI with conversation history
+    # Build the prompt with conversation history if provided
+    if messages and isinstance(messages, list) and len(messages) > 0:
+        # Build conversation context from history
+        conversation_context = ""
+        for msg in messages:
+            if isinstance(msg, dict) and "role" in msg and "content" in msg:
+                role_label = "User" if msg["role"] == "user" else "Assistant"
+                conversation_context += f"{role_label}: {msg['content']}\n"
+        
+        # Add current transcript as user input
+        full_prompt = f"{conversation_context}User: {transcript}"
+    else:
+        # No history, just use transcript as prompt
+        full_prompt = transcript
+    
+    # Generate AI response using text-to-text
+    generated_text = generate_text_to_text(full_prompt, system_role)
+    print(f"Generated text: {generated_text}")
+
+    # Step 3: Text to Speech
+    audio_data = generate_text_to_speech(generated_text, "Thunder-PlayAI")
+    audio_base64 = audio_data['audio_base64']
+    
+    return transcript, generated_text, audio_base64

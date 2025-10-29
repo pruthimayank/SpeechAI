@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
 import { getAllClients, type Client } from "@/lib/clientsApi";
+import { getAllSessions, revokeSession, type Session } from "@/lib/sessionsApi";
+import { Toast, useToast } from "@/components/ui/toast";
 import {
   Dialog,
   DialogContent,
@@ -39,31 +41,41 @@ import {
 
 export default function ActiveSessionsPage() {
   const { admin, loading: authLoading } = useAdminAuth(true);
+  const { show: showToast, message: toastMessage, showToast: displayToast, hideToast } = useToast();
+  const [sessions, setSessions] = useState<Session[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [showViewModal, setShowViewModal] = useState(false);
   const [showFilterModal, setShowFilterModal] = useState(false);
+  const [selectedSession, setSelectedSession] = useState<Session | null>(null);
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [planFilter, setPlanFilter] = useState<string>("all");
+  const [revoking, setRevoking] = useState<number | null>(null);
 
   useEffect(() => {
-    async function fetchClients() {
+    async function fetchData() {
       if (authLoading || !admin) return;
       
       try {
         setLoading(true);
-        const data = await getAllClients();
-        setClients(data);
-      } catch (error) {
-        console.error("Error fetching clients:", error);
+        const [sessionsData, clientsData] = await Promise.all([
+          getAllSessions(),
+          getAllClients().catch(() => [])
+        ]);
+        setSessions(sessionsData);
+        setClients(clientsData);
+      } catch (error: any) {
+        console.error("Error fetching data:", error);
+        displayToast(error.message || "Failed to fetch sessions");
       } finally {
         setLoading(false);
       }
     }
 
-    fetchClients();
+    fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading, admin]);
 
   if (authLoading || loading) {
@@ -77,28 +89,29 @@ export default function ActiveSessionsPage() {
     );
   }
 
-  // Transform clients to sessions format
-  const sessions = clients
-    .filter(c => c.is_active !== false)
-    .map((client) => ({
-      id: client.id?.toString() || "",
-      clientName: client.name,
-      email: client.email,
-      token: client.auth_token || client.api_key || "Not available",
-      issued: "N/A", // Not tracked yet
-      lastActive: "N/A", // Not tracked yet
-      expires: client.api_key ? "Never" : "N/A",
-      apiCallsToday: 0, // Coming soon from analytics
-      ttsUsage: 0, // Coming soon
-      sttUsage: 0, // Coming soon
-      stsUsage: 0, // Coming soon
-      status: client.is_active !== false ? "active" : "inactive",
-      plan: client.subscription_plan?.name || "No Plan",
-      planDetails: client.subscription_plan,
-    }));
+  // Transform sessions to display format
+  const displaySessions = sessions.map((session) => ({
+    id: session.id.toString(),
+    clientId: session.client_id,
+    clientName: session.client_name,
+    email: session.client_email,
+    username: session.client_username,
+    token: session.auth_token || "Not available",
+    issued: session.created_at,
+    lastActive: session.last_request_at,
+    expires: session.expires_at,
+    apiCallsToday: session.requests_count,
+    ttsUsage: 0, // Will be calculated from usage data
+    sttUsage: 0, // Will be calculated from usage data
+    stsUsage: 0, // Will be calculated from usage data
+    status: session.is_expired ? "expired" : (session.is_valid ? "active" : "inactive"),
+    plan: session.subscription_plan?.name || "No Plan",
+    planDetails: session.subscription_plan,
+    sessionData: session, // Keep original session data
+  }));
 
   // Filter sessions
-  let filteredSessions = sessions.filter(
+  let filteredSessions = displaySessions.filter(
     (session) =>
       session.clientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       session.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -114,28 +127,32 @@ export default function ActiveSessionsPage() {
   }
 
   // Get unique plans for filter
-  const uniquePlans = Array.from(new Set(sessions.map(s => s.plan)));
+  const uniquePlans = Array.from(new Set(displaySessions.map(s => s.plan)));
 
-  // Stats (using real and mock data)
+  // Stats (using real session data)
+  const activeSessions = displaySessions.filter(s => s.status === "active").length;
+  const expiredSessions = displaySessions.filter(s => s.status === "expired").length;
+  const totalRequests = displaySessions.reduce((sum, s) => sum + s.apiCallsToday, 0);
+  
   const stats = [
     {
       title: "Active Sessions",
-      value: sessions.length.toString(),
+      value: activeSessions.toString(),
       icon: Activity,
     },
     {
       title: "Total API Calls Today",
-      value: "Coming Soon", // Will be from analytics
+      value: totalRequests.toLocaleString(),
       icon: TrendingUp,
     },
     {
-      title: "Rate Limited Requests",
-      value: "Coming Soon", // Will be from analytics
+      title: "Expired Sessions",
+      value: expiredSessions.toString(),
       icon: AlertTriangle,
     },
     {
-      title: "Expired Tokens",
-      value: "0", // Will be tracked later
+      title: "Total Sessions",
+      value: sessions.length.toString(),
       icon: Clock,
     },
   ];
@@ -167,15 +184,30 @@ export default function ActiveSessionsPage() {
   };
 
   const openViewModal = (session: any) => {
-    // Find the original client
-    const client = clients.find(c => c.id?.toString() === session.id);
+    setSelectedSession(session.sessionData || null);
+    // Find the original client for additional info
+    const client = clients.find(c => c.id === session.clientId);
     setSelectedClient(client || null);
     setShowViewModal(true);
   };
 
-  const handleRevokeToken = (session: any) => {
-    // This would call an API to revoke the token
-    alert("Token revoke functionality coming soon!");
+  const handleRevokeToken = async (session: any) => {
+    if (!confirm(`Are you sure you want to revoke the session for ${session.clientName}? This will log them out.`)) {
+      return;
+    }
+
+    try {
+      setRevoking(session.sessionData.id);
+      await revokeSession(session.sessionData.id);
+      displayToast(`Session revoked for ${session.clientName}`);
+      // Refetch sessions
+      const sessionsData = await getAllSessions();
+      setSessions(sessionsData);
+    } catch (error: any) {
+      displayToast(error.message || "Failed to revoke session");
+    } finally {
+      setRevoking(null);
+    }
   };
 
   const clearFilters = () => {
@@ -242,7 +274,7 @@ export default function ActiveSessionsPage() {
         {/* Sessions Table */}
         <Card>
           <CardHeader>
-            <CardTitle>All Active Sessions ({filteredSessions.length})</CardTitle>
+            <CardTitle>All Sessions ({filteredSessions.length})</CardTitle>
           </CardHeader>
           <CardContent>
             {filteredSessions.length === 0 ? (
@@ -250,7 +282,7 @@ export default function ActiveSessionsPage() {
                 <p className="text-muted-foreground">
                   {searchQuery || statusFilter !== "all" || planFilter !== "all" 
                     ? "No sessions found matching your filters." 
-                    : "No active sessions."}
+                    : "No sessions found."}
                 </p>
               </div>
             ) : (
@@ -276,66 +308,36 @@ export default function ActiveSessionsPage() {
 
                   <div className="grid md:grid-cols-2 gap-4 mb-4">
                     <div>
-                      <p className="text-xs text-muted-foreground">Token / API Key (Partial)</p>
+                      <p className="text-xs text-muted-foreground">Auth Token (Partial)</p>
                       <p className="text-sm font-mono break-all">
-                        {session.token ? session.token.substring(0, 40) + "..." : "Not available"}
+                        {session.token || "Not available"}
                       </p>
                     </div>
                     <div className="grid grid-cols-3 gap-2 text-xs">
                       <div>
-                        <p className="text-muted-foreground">Issued</p>
-                        <p className="font-medium">{session.issued}</p>
+                        <p className="text-muted-foreground">Created</p>
+                        <p className="font-medium text-xs">{session.issued || "N/A"}</p>
                       </div>
                       <div>
                         <p className="text-muted-foreground">Last Active</p>
-                        <p className="font-medium">{session.lastActive}</p>
+                        <p className="font-medium text-xs">{session.lastActive || "N/A"}</p>
                       </div>
                       <div>
                         <p className="text-muted-foreground">Expires</p>
-                        <p className="font-medium">{session.expires}</p>
+                        <p className={`font-medium text-xs ${session.sessionData?.is_expired ? "text-red-600" : ""}`}>
+                          {session.expires || "N/A"}
+                        </p>
                       </div>
                     </div>
                   </div>
 
                   <div className="space-y-2 mb-4">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">API Calls Today:</span>
-                      <span className="font-semibold">
-                        {session.apiCallsToday > 0 
-                          ? session.apiCallsToday.toLocaleString() 
-                          : "Coming Soon"}
-                      </span>
-                    </div>
-                    
-                    <div>
-                      <div className="flex items-center justify-between text-xs mb-1">
-                        <span>Text-to-Speech Usage</span>
-                        <span className={session.ttsUsage > 90 ? "text-red-600" : ""}>
-                          {session.ttsUsage > 0 ? `${session.ttsUsage}%` : "N/A"}
-                        </span>
-                      </div>
-                      <Progress value={session.ttsUsage} className="h-1.5" />
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between text-xs mb-1">
-                        <span>Speech-to-Text Usage</span>
-                        <span className={session.sttUsage > 90 ? "text-red-600" : ""}>
-                          {session.sttUsage > 0 ? `${session.sttUsage}%` : "N/A"}
-                        </span>
-                      </div>
-                      <Progress value={session.sttUsage} className="h-1.5" />
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between text-xs mb-1">
-                        <span>Speech-to-Speech Usage</span>
-                        <span className={session.stsUsage > 90 ? "text-red-600" : ""}>
-                          {session.stsUsage > 0 ? `${session.stsUsage}%` : "N/A"}
-                        </span>
-                      </div>
-                      <Progress value={session.stsUsage} className="h-1.5" />
-                    </div>
+                    <p className="text-muted-foreground">Total Requests: </p>
+                    <p className="font-semibold text-lg">
+                      {session.apiCallsToday > 0 
+                        ? session.apiCallsToday.toLocaleString() 
+                        : "0"}
+                    </p>
                   </div>
 
                   <div className="flex gap-2">
@@ -353,9 +355,19 @@ export default function ActiveSessionsPage() {
                       size="sm" 
                       className="gap-2 text-red-600"
                       onClick={() => handleRevokeToken(session)}
+                      disabled={revoking === session.sessionData?.id}
                     >
-                      <Ban className="h-4 w-4" />
-                      Revoke Token
+                      {revoking === session.sessionData?.id ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Revoking...
+                        </>
+                      ) : (
+                        <>
+                          <Ban className="h-4 w-4" />
+                          Revoke Session
+                        </>
+                      )}
                     </Button>
                   </div>
                 </div>
@@ -375,88 +387,138 @@ export default function ActiveSessionsPage() {
               Detailed information about this client's session and authentication
             </DialogDescription>
           </DialogHeader>
-          {selectedClient && (
+          {(selectedSession || selectedClient) && (
             <div className="space-y-4">
               <div className="grid md:grid-cols-2 gap-4">
                 <div>
                   <p className="text-sm font-semibold text-muted-foreground">Client Name</p>
-                  <p className="text-lg">{selectedClient.name}</p>
+                  <p className="text-lg">{selectedSession?.client_name || selectedClient?.name}</p>
                 </div>
                 <div>
                   <p className="text-sm font-semibold text-muted-foreground">Email</p>
-                  <p className="text-lg">{selectedClient.email}</p>
+                  <p className="text-lg">{selectedSession?.client_email || selectedClient?.email}</p>
                 </div>
               </div>
 
-              <div>
-                <p className="text-sm font-semibold text-muted-foreground mb-2">API Key</p>
-                <div className="p-3 bg-muted rounded-lg font-mono text-sm break-all">
-                  {selectedClient.api_key || "Not generated"}
-                </div>
-              </div>
-
-              <div>
-                <p className="text-sm font-semibold text-muted-foreground mb-2">Auth Token</p>
-                <div className="p-3 bg-muted rounded-lg font-mono text-sm break-all">
-                  {selectedClient.auth_token || "Not available"}
-                </div>
-              </div>
-
-              <div className="grid md:grid-cols-2 gap-4">
-                <div>
-                  <p className="text-sm font-semibold text-muted-foreground">Status</p>
-                  <Badge variant={selectedClient.is_active !== false ? "default" : "destructive"}>
-                    {selectedClient.is_active !== false ? "Active" : "Inactive"}
-                  </Badge>
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-muted-foreground">Subscription Plan</p>
-                  <p>{selectedClient.subscription_plan?.name || "No Plan"}</p>
-                </div>
-              </div>
-
-              {selectedClient.subscription_plan && (
+              {selectedSession && (
                 <>
-                  <div>
-                    <p className="text-sm font-semibold text-muted-foreground mb-2">Modules Access</p>
-                    <div className="flex flex-wrap gap-2">
-                      {selectedClient.subscription_plan.modules.map((module) => (
-                        <Badge key={module} variant="outline">{module}</Badge>
-                      ))}
+                  <div className="grid md:grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-sm font-semibold text-muted-foreground">Session Status</p>
+                      <Badge variant={selectedSession.is_valid ? "default" : "destructive"}>
+                        {selectedSession.is_expired ? "Expired" : (selectedSession.is_valid ? "Active" : "Invalid")}
+                      </Badge>
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-muted-foreground">Session ID</p>
+                      <p className="font-mono text-sm">{selectedSession.id}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-muted-foreground">Created At</p>
+                      <p className="text-sm">{selectedSession.created_at}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-muted-foreground">Expires At</p>
+                      <p className={`text-sm ${selectedSession.is_expired ? "text-red-600 font-semibold" : ""}`}>
+                        {selectedSession.expires_at}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-muted-foreground">Last Request</p>
+                      <p className="text-sm">{selectedSession.last_request_at}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-muted-foreground">Requests Count</p>
+                      <p className="text-sm font-semibold">{selectedSession.requests_count.toLocaleString()}</p>
                     </div>
                   </div>
 
                   <div>
-                    <p className="text-sm font-semibold text-muted-foreground mb-2">Usage Limits</p>
-                    <div className="space-y-2">
-                      {Object.entries(selectedClient.subscription_plan.limits).map(([key, value]) => (
-                        <div key={key} className="flex justify-between p-2 bg-muted rounded">
-                          <span className="text-sm capitalize">{key.replace(/_/g, ' ')}</span>
-                          <span className="text-sm font-semibold">{value}</span>
-                        </div>
-                      ))}
+                    <p className="text-sm font-semibold text-muted-foreground mb-2">Auth Token (Partial)</p>
+                    <div className="p-3 bg-muted rounded-lg font-mono text-sm break-all">
+                      {selectedSession.auth_token || "Not available"}
                     </div>
                   </div>
                 </>
               )}
 
-              <div className="border-t pt-4">
-                <p className="text-sm font-semibold text-muted-foreground mb-2">Session Analytics</p>
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">API Calls Today:</span>
-                    <span className="font-medium">Coming Soon</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Last Active:</span>
-                    <span className="font-medium">Coming Soon</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Token Issued:</span>
-                    <span className="font-medium">Coming Soon</span>
-                  </div>
+              <div>
+                <p className="text-sm font-semibold text-muted-foreground mb-2">API Key</p>
+                <div className="p-3 bg-muted rounded-lg font-mono text-sm break-all">
+                  {selectedSession?.api_key || selectedClient?.api_key || "Not generated"}
                 </div>
               </div>
+
+              <div className="grid md:grid-cols-2 gap-4">
+                <div>
+                  <p className="text-sm font-semibold text-muted-foreground">Client Status</p>
+                  <Badge variant={selectedClient?.is_active !== false ? "default" : "destructive"}>
+                    {selectedClient?.is_active !== false ? "Active" : "Inactive"}
+                  </Badge>
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-muted-foreground">Subscription Plan</p>
+                  <p>{selectedSession?.subscription_plan?.name || selectedClient?.subscription_plan?.name || "No Plan"}</p>
+                </div>
+              </div>
+
+              {(selectedSession?.subscription_plan || selectedClient?.subscription_plan) && (
+                <>
+                  <div>
+                    <p className="text-sm font-semibold text-muted-foreground mb-2">Modules Access</p>
+                    <div className="flex flex-wrap gap-2">
+                      {(selectedClient?.subscription_plan?.modules || []).map((module: string) => (
+                        <Badge key={module} variant="outline">{module}</Badge>
+                      ))}
+                    </div>
+                  </div>
+
+                  {selectedClient?.subscription_plan?.limits && (
+                    <div>
+                      <p className="text-sm font-semibold text-muted-foreground mb-2">Usage Limits</p>
+                      <div className="space-y-2">
+                        {Object.entries(selectedClient.subscription_plan.limits.per_module || {}).map(([module, limits]: [string, any]) => (
+                          <div key={module} className="p-2 bg-muted rounded">
+                            <p className="text-sm font-semibold mb-1 capitalize">{module.replace(/[-_]/g, ' ')}</p>
+                            {Object.entries(limits || {}).map(([key, value]) => (
+                              <div key={key} className="flex justify-between text-xs text-muted-foreground">
+                                <span className="capitalize">{key.replace(/_/g, ' ')}</span>
+                                <span className="font-semibold">{String(value)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {selectedSession && (
+                <div className="border-t pt-4">
+                  <p className="text-sm font-semibold text-muted-foreground mb-2">Session Analytics</p>
+                  <div className="space-y-2 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Requests Count:</span>
+                      <span className="font-medium">{selectedSession.requests_count.toLocaleString()}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Last Request:</span>
+                      <span className="font-medium">{selectedSession.last_request_at}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Session Created:</span>
+                      <span className="font-medium">{selectedSession.created_at}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Session Expires:</span>
+                      <span className={`font-medium ${selectedSession.is_expired ? "text-red-600" : ""}`}>
+                        {selectedSession.expires_at}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
           <DialogFooter>
@@ -517,6 +579,8 @@ export default function ActiveSessionsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Toast message={toastMessage} show={showToast} onClose={hideToast} />
     </AdminLayout>
   );
 }

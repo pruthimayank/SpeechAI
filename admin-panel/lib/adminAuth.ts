@@ -123,3 +123,41 @@ export async function isAdminAuthenticated(): Promise<boolean> {
   }
 }
 
+/**
+ * Change Admin Password
+ * POST /api/auth/admin-change-password/
+ */
+export interface ChangePasswordRequest {
+  current_password: string;
+  new_password: string;
+}
+
+export interface ChangePasswordResponse {
+  message: string;
+}
+
+export async function changeAdminPassword(
+  data: ChangePasswordRequest
+): Promise<ChangePasswordResponse> {
+  const token = getAdminToken();
+  if (!token) {
+    throw new Error("No admin token found. Please log in again.");
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/auth/admin-change-password/`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.error || "Failed to change password");
+  }
+
+  return response.json();
+}
+

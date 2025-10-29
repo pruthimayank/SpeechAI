@@ -57,6 +57,36 @@ class AdminLoginAPI(APIView):
 
         return Response({'token': token, 'admin': admin_data}, status=200)
 
+
+# ----- Admin Change Password -----
+class AdminChangePasswordAPI(APIView):
+    def post(self, request):
+        admin = getattr(request, 'admin', None)
+        if not admin:
+            return Response({'error': 'Unauthorized'}, status=403)
+
+        current_password = request.data.get('current_password')
+        new_password = request.data.get('new_password')
+
+        if not current_password:
+            return Response({'error': 'Current password is required'}, status=400)
+        if not new_password:
+            return Response({'error': 'New password is required'}, status=400)
+        if len(new_password) < 8:
+            return Response({'error': 'New password must be at least 8 characters'}, status=400)
+
+        # Verify current password
+        # Note: Currently passwords are stored plaintext (matching login behavior)
+        # If using check_password(), you'd need to update login API too
+        if admin.password != current_password:
+            return Response({'error': 'Current password is incorrect'}, status=403)
+
+        # Update password
+        admin.password = new_password
+        admin.save()
+
+        return Response({'message': 'Password updated successfully'}, status=200)
+
 # ----- Client token verify -----
 class VerifyClientTokenAPI(APIView):
     def get(self, request):
@@ -104,6 +134,28 @@ class ClientLoginAPI(APIView):
 
         return Response({'token': token, 'client': client_data, 'api_key': client.api_key}, status=200)
 
+
+class ClientLogoutAPI(APIView):
+    """Logout client and invalidate session"""
+    def post(self, request):
+        client = getattr(request, 'client', None)
+        if not client:
+            return Response({'error': 'Unauthorized'}, status=403)
+        
+        try:
+            # Delete the session
+            session = CustomSession.objects.filter(auth_token=client.auth_token).first()
+            if session:
+                session.delete()
+            
+            # Clear client's auth token (optional - depends on your security model)
+            # client.auth_token = None
+            # client.save()
+            
+            return Response({'message': 'Logged out successfully'}, status=200)
+        except Exception as e:
+            return Response({'error': str(e)}, status=500)
+
 # ----- Client Signup -----
 class ClientSignupAPI(APIView):
     def post(self, request):
@@ -145,6 +197,15 @@ class ClientSignupAPI(APIView):
             client.generate_api_key()
             # Initialize daily usage tracking on signup
             client.usage = { 'last_reset': datetime.utcnow().strftime('%Y-%m-%d'), 'modules': {} }
+            
+            # Set subscription expiry: Free plan never expires, paid plans expire in 30 days
+            if plan:
+                client.subscription_purchased_at = datetime.utcnow()
+                if plan.name.lower() == 'free':
+                    client.subscription_expires_at = None  # Free never expires
+                else:
+                    client.subscription_expires_at = datetime.utcnow() + timedelta(days=30)
+            
             client.save()
             return Response(ClientSerializer(client).data, status=201)
         except Exception as e:
