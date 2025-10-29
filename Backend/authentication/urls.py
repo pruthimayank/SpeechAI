@@ -8,4 +8,6 @@ urlpatterns = [
 
     path('verify-admin-token/', VerifyAdminTokenAPI.as_view(), name='verify-admin-token'),
     path('verify-client-token/', VerifyClientTokenAPI.as_view(), name='verify-client-token'),
+    path('client-logout/', ClientLogoutAPI.as_view(), name='client-logout'),
+    path('admin-change-password/', AdminChangePasswordAPI.as_view(), name='admin-change-password'),
 ]

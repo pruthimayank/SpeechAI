@@ -19,6 +19,8 @@ import {
   Calendar,
   History,
   Key,
+  ShoppingCart,
+  Clock,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { isLoggedIn } from "@/lib/rateLimiter";
@@ -88,6 +90,8 @@ const navigation = [
   },
   { name: "API Key", href: "/api-key", icon: Key, requiresAuth: true },
   { name: "Billing", href: "/billing", icon: CreditCard, requiresAuth: true },
+  { name: "Purchase Requests", href: "/purchase-requests", icon: ShoppingCart, requiresAuth: true },
+  { name: "Subscription History", href: "/subscription-history", icon: Clock, requiresAuth: true },
 ];
 
 export function Sidebar() {

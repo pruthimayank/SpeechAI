@@ -58,6 +58,7 @@ export default function ClientsPage() {
     email: "",
     password: "",
     subscription_plan_id: "",
+    subscription_expires_at: "",
     is_active: true,
   });
 
@@ -120,6 +121,9 @@ export default function ClientsPage() {
         subscription_plan_id: formData.subscription_plan_id && formData.subscription_plan_id !== "none"
           ? parseInt(formData.subscription_plan_id) 
           : undefined,
+        subscription_expires_at: formData.subscription_expires_at 
+          ? new Date(formData.subscription_expires_at).toISOString()
+          : undefined,
         is_active: formData.is_active,
       };
       
@@ -157,6 +161,7 @@ export default function ClientsPage() {
       email: "",
       password: "",
       subscription_plan_id: "none",
+      subscription_expires_at: "",
       is_active: true,
     });
     setSelectedClient(null);
@@ -169,12 +174,23 @@ export default function ClientsPage() {
 
   const openEditModal = (client: Client) => {
     setSelectedClient(client);
+    // Format subscription_expires_at for datetime-local input (YYYY-MM-DDTHH:mm)
+    let expiresAtStr = "";
+    if (client.subscription_expires_at) {
+      try {
+        const date = new Date(client.subscription_expires_at);
+        expiresAtStr = date.toISOString().slice(0, 16); // Remove seconds and timezone
+      } catch (e) {
+        expiresAtStr = "";
+      }
+    }
     setFormData({
       name: client.name,
       username: client.username,
       email: client.email,
       password: "",
       subscription_plan_id: client.subscription_plan?.id.toString() || "none",
+      subscription_expires_at: expiresAtStr,
       is_active: client.is_active !== false,
     });
     setShowEditModal(true);
@@ -296,11 +312,21 @@ export default function ClientsPage() {
                     </div>
                     
                     <div className="flex items-center gap-4">
-                      <div className="text-right">
+                      <div className="text-right space-y-1">
                         {client.subscription_plan ? (
                           <Badge variant="outline">{client.subscription_plan.name}</Badge>
                         ) : (
                           <Badge variant="secondary">No Plan</Badge>
+                        )}
+                        {client.subscription_expires_at && (
+                          <div className="text-xs">
+                            <Badge 
+                              variant={new Date(client.subscription_expires_at) < new Date() ? "destructive" : "secondary"}
+                              className="text-xs"
+                            >
+                              Expires: {new Date(client.subscription_expires_at).toLocaleDateString()}
+                            </Badge>
+                          </div>
                         )}
                       </div>
                       
@@ -463,6 +489,21 @@ export default function ClientsPage() {
                 </SelectContent>
               </Select>
             </div>
+            {formData.subscription_plan_id && formData.subscription_plan_id !== "none" && (
+              <div>
+                <Label htmlFor="edit-expires">Subscription Expires At (Optional)</Label>
+                <Input
+                  id="edit-expires"
+                  type="datetime-local"
+                  value={formData.subscription_expires_at}
+                  onChange={(e) => setFormData({ ...formData, subscription_expires_at: e.target.value })}
+                  placeholder="Leave empty for Free plan (never expires)"
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Leave empty to auto-set based on plan, or set manually
+                </p>
+              </div>
+            )}
             <div className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -537,6 +578,20 @@ export default function ClientsPage() {
                   </Badge>
                 </p>
               </div>
+              {selectedClient.subscription_plan && (
+                <>
+                  <div>
+                    <Label className="text-muted-foreground">Subscription Purchased</Label>
+                    <p>{selectedClient.subscription_purchased_at ? new Date(selectedClient.subscription_purchased_at).toLocaleString() : "N/A"}</p>
+                  </div>
+                  <div>
+                    <Label className="text-muted-foreground">Subscription Expires</Label>
+                    <p className={selectedClient.subscription_expires_at && new Date(selectedClient.subscription_expires_at) < new Date() ? "text-red-600 font-semibold" : ""}>
+                      {selectedClient.subscription_expires_at ? new Date(selectedClient.subscription_expires_at).toLocaleString() : "Never (Free Plan)"}
+                    </p>
+                  </div>
+                </>
+              )}
               {selectedClient.subscription_plan && (
                 <>
                   <div>

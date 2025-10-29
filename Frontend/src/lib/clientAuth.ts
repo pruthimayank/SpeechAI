@@ -8,6 +8,34 @@ export interface ClientLoginRequest {
   password: string;
 }
 
+export interface ClientSignupRequest {
+  name: string;
+  username: string;
+  email: string;
+  password: string;
+  subscription_plan_id?: number;
+}
+
+export interface ClientSignupResponse {
+  id: number;
+  name: string;
+  username: string;
+  email: string;
+  api_key: string;
+  subscription_plan?: {
+    id: number;
+    name: string;
+    price: number;
+    limits: Record<string, any>;
+    modules: string[];
+    active: boolean;
+  };
+  subscription_purchased_at?: string;
+  subscription_expires_at?: string | null;
+  is_active: boolean;
+  usage: Record<string, any>;
+}
+
 export interface ClientLoginResponse {
   token: string;
   client: {
@@ -38,6 +66,28 @@ export interface ClientVerifyResponse {
     subscription_plan?: any;
   };
   error?: string;
+}
+
+/**
+ * Signup new client
+ */
+export async function clientSignup(
+  data: ClientSignupRequest
+): Promise<ClientSignupResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/auth/client-signup/`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.error || "Signup failed");
+  }
+
+  return response.json();
 }
 
 /**
@@ -155,6 +205,78 @@ export async function isClientAuthenticated(): Promise<boolean> {
     return result.valid;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Session Info Interface
+ */
+export interface SessionInfo {
+  client: {
+    id: number;
+    name: string;
+    username: string;
+    email: string;
+    api_key: string;
+    subscription_plan?: any;
+  };
+  session_id: number;
+  created_at: string;
+  expires_at: string;
+  requests_count: number;
+  last_request_at: string;
+  is_valid: boolean;
+  is_expired: boolean;
+}
+
+/**
+ * Get client session information
+ */
+export async function getSessionInfo(): Promise<SessionInfo> {
+  const token = getClientToken();
+  if (!token) {
+    throw new Error("No token found");
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/client/get-session-info/`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.error || "Failed to fetch session info");
+  }
+
+  return response.json();
+}
+
+/**
+ * Logout client and clear session
+ */
+export async function clientLogout(): Promise<void> {
+  const token = getClientToken();
+  
+  // Clear local session regardless of API call result
+  clearClientSession();
+  
+  // Optionally notify backend (if logout endpoint exists)
+  if (token) {
+    try {
+      await fetch(`${API_BASE_URL}/api/auth/client-logout/`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      });
+    } catch (error) {
+      // Ignore errors - session is already cleared locally
+      console.warn("Failed to notify backend of logout:", error);
+    }
   }
 }
 

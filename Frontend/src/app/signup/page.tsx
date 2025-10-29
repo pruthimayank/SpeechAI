@@ -9,11 +9,13 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Radio } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { clientSignup } from "@/lib/clientAuth";
 
 export default function SignupPage() {
   const router = useRouter();
   const [formData, setFormData] = useState({
     name: "",
+    username: "",
     email: "",
     password: "",
     confirmPassword: "",
@@ -33,6 +35,26 @@ export default function SignupPage() {
     setError("");
 
     // Validation
+    if (!formData.name.trim()) {
+      setError("Name is required");
+      return;
+    }
+
+    if (!formData.username.trim()) {
+      setError("Username is required");
+      return;
+    }
+
+    if (!formData.email.trim()) {
+      setError("Email is required");
+      return;
+    }
+
+    if (formData.password.length < 8) {
+      setError("Password must be at least 8 characters");
+      return;
+    }
+
     if (formData.password !== formData.confirmPassword) {
       setError("Passwords do not match");
       return;
@@ -45,13 +67,22 @@ export default function SignupPage() {
 
     setIsLoading(true);
 
-    // Dummy signup - in production, this would call your API
-    setTimeout(() => {
-      console.log("Signup data:", formData);
-      // Simulate successful signup
+    try {
+      // Call signup API
+      await clientSignup({
+        name: formData.name.trim(),
+        username: formData.username.trim(),
+        email: formData.email.trim().toLowerCase(),
+        password: formData.password,
+      });
+
+      // Signup successful - redirect to login
       router.push("/login?signup=success");
+    } catch (err: any) {
+      setError(err.message || "Failed to create account. Please try again.");
+    } finally {
       setIsLoading(false);
-    }, 1500);
+    }
   };
 
   const handleGoogleSignup = () => {
@@ -132,6 +163,24 @@ export default function SignupPage() {
                 required
                 autoComplete="name"
               />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="username">Username</Label>
+              <Input
+                id="username"
+                type="text"
+                placeholder="johndoe"
+                value={formData.username}
+                onChange={handleChange}
+                required
+                autoComplete="username"
+                pattern="[a-zA-Z0-9_]+"
+                title="Username can only contain letters, numbers, and underscores"
+              />
+              <p className="text-xs text-muted-foreground">
+                Only letters, numbers, and underscores allowed
+              </p>
             </div>
 
             <div className="space-y-2">

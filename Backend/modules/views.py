@@ -19,7 +19,7 @@ http_client = httpx.Client(
 groq_client = Groq(api_key=GROQ_API_KEY, http_client=http_client)
 
 # for production
-# client = Groq(api_key=GROQ_API_KEY)
+# groq_client = Groq(api_key=GROQ_API_KEY)
 
 def get_client_from_header(request):
     if not getattr(request, 'client', None):
@@ -100,8 +100,8 @@ def _get_daily_limit(plan: SubscriptionPlan, module_key: str) -> int | None:
     return None
 
 def enforce_and_increment_usage(client: CustomClient, module_key: str):
-    # Ensure plan exists
-    plan = client.subscription_plan
+    # Get effective plan (auto-switches to Free if expired)
+    plan = client.get_effective_plan()
     if not plan:
         raise Exception('Client has no subscription plan')
     # Check module access

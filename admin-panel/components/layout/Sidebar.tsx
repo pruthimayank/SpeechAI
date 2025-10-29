@@ -8,18 +8,18 @@ import {
   Users,
   CreditCard,
   Activity,
-  BarChart3,
   Radio,
   Settings,
   Shield,
+  ShoppingCart,
 } from "lucide-react";
 
 const navigation = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "Clients", href: "/clients", icon: Users },
   { name: "Plans", href: "/plans", icon: CreditCard },
+  { name: "Purchases", href: "/purchases", icon: ShoppingCart },
   { name: "Active Sessions", href: "/active-sessions", icon: Activity },
-  { name: "Analytics", href: "/analytics", icon: BarChart3 },
   { name: "Services Status", href: "/services", icon: Radio },
   { name: "Settings", href: "/settings", icon: Settings },
 ];

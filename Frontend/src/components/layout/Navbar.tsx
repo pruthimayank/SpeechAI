@@ -3,6 +3,7 @@
 import { Bell, Settings, LogOut, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
+import { clientLogout } from "@/lib/clientAuth";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,9 +26,14 @@ interface NavbarProps {
 export function Navbar({ user }: NavbarProps) {
   const router = useRouter();
 
-  const handleLogout = () => {
-    localStorage.removeItem("token");
-    router.push("/login");
+  const handleLogout = async () => {
+    try {
+      await clientLogout();
+      router.push("/login");
+    } catch (error) {
+      // Force logout even if API call fails
+      router.push("/login");
+    }
   };
 
   return (
@@ -74,7 +80,7 @@ export function Navbar({ user }: NavbarProps) {
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => router.push("/billing")}>
                 <Settings className="mr-2 h-4 w-4" />
-                Settings
+                Billing
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handleLogout}>
