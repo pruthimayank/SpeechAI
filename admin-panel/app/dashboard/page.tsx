@@ -5,7 +5,7 @@ import { AdminLayout } from "@/components/layout/AdminLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Users, Activity, TrendingUp, AlertCircle, Loader2, ShoppingCart } from "lucide-react";
-import {LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Legend, ResponsiveContainer} from "recharts";
+import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Legend, ResponsiveContainer } from "recharts";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
 import { getAllClients } from "@/lib/clientsApi";
 import { getAllPlans } from "@/lib/plansApi";
@@ -62,7 +62,7 @@ export default function DashboardPage() {
   const activeSessions = sessions.filter(s => s.is_valid && !s.is_expired).length;
   const expiredSessions = sessions.filter(s => s.is_expired).length;
   const totalRequests = sessions.reduce((sum, s) => sum + (s.requests_count || 0), 0);
-  
+
   const stats = [
     {
       title: "Total Clients",
@@ -102,7 +102,7 @@ export default function DashboardPage() {
     const diffMins = Math.floor(diffMs / 60000);
     const diffHours = Math.floor(diffMs / 3600000);
     const diffDays = Math.floor(diffMs / 86400000);
-    
+
     if (diffMins < 1) return "Just now";
     if (diffMins < 60) return `${diffMins}m ago`;
     if (diffHours < 24) return `${diffHours}h ago`;
@@ -125,11 +125,11 @@ export default function DashboardPage() {
     id: `purchase-${purchase.id}`,
     timestamp: new Date(purchase.submitted_at).getTime(),
     type: purchase.status === "approved" ? "success" : (purchase.status === "declined" ? "error" : "warning"),
-    message: purchase.status === "pending" 
+    message: purchase.status === "pending"
       ? `${purchase.client_name} requested ${purchase.plan} plan`
       : purchase.status === "approved"
-      ? `${purchase.client_name}'s ${purchase.plan} plan purchase approved`
-      : `${purchase.client_name}'s ${purchase.plan} plan purchase declined`,
+        ? `${purchase.client_name}'s ${purchase.plan} plan purchase approved`
+        : `${purchase.client_name}'s ${purchase.plan} plan purchase declined`,
     time: getTimeAgo(purchase.submitted_at),
     client: purchase.client_name,
     plan: purchase.plan,
@@ -143,6 +143,26 @@ export default function DashboardPage() {
     .slice(0, 10); // Show top 10 most recent
 
   const chartColors = useChartColors();
+
+  // Prepare total requests per client data
+  const totalRequestsPerClient: { name: string; requests: number }[] = clients
+    .map((client) => {
+      const clientSessions = sessions.filter(
+        (s) => s.client_id === client.id
+      );
+      const requestsSum = clientSessions.reduce((sum, sess) => sum + (sess.requests_count || 0), 0);
+      console.log(client.username, requestsSum);
+      return {
+        name:
+          client.username && client.username.length > 15
+            ? client.username.substring(0, 15) + "..."
+            : client.username || client.name || `Client ${client.id}`,
+        requests: requestsSum,
+      };
+    })
+    .filter((item) => item.requests > 0)
+    .sort((a, b) => b.requests - a.requests)
+    .slice(0, 10);
 
   return (
     <AdminLayout admin={admin}>
@@ -181,36 +201,31 @@ export default function DashboardPage() {
 
         {/* Charts Row */}
         <div className="grid gap-6 md:grid-cols-2">
-          {/* API Calls Chart */}
+          {/* Total Requests Per Client Chart */}
           <Card>
             <CardHeader>
-              <CardTitle>API Calls by Session</CardTitle>
-              <CardDescription>Total requests per active session</CardDescription>
+              <CardTitle>API Requests By Client</CardTitle>
+              <CardDescription>Total requests per client (top 10)</CardDescription>
             </CardHeader>
             <CardContent>
-              {sessions.length > 0 ? (
+              {totalRequestsPerClient.length > 0 ? (
                 <ResponsiveContainer width="100%" height={300}>
-                  <BarChart
-                    data={sessions
-                      .filter((s) => s.requests_count > 0)
-                      .sort((a, b) => b.requests_count - a.requests_count)
-                      .slice(0, 10)
-                      .map((s) => ({
-                        name: s.client_username?.length > 15 
-                          ? s.client_username.substring(0, 15) + "..." 
-                          : s.client_username,
-                        requests: s.requests_count || 0,
-                      }))}
-                  >
+                  <BarChart data={totalRequestsPerClient}>
                     <CartesianGrid strokeDasharray="3 3" stroke={chartColors.border} opacity={0.3} />
-                    <XAxis dataKey="name" angle={-45} textAnchor="end" height={80} />
+                    <XAxis
+                      dataKey="name"
+                      angle={-45}
+                      textAnchor="end"
+                      height={80}
+                      interval={0}
+                    />
                     <YAxis />
                     <Bar dataKey="requests" fill={chartColors.primary} />
                   </BarChart>
                 </ResponsiveContainer>
               ) : (
                 <div className="h-[300px] flex items-center justify-center text-muted-foreground">
-                  <p>No session data available</p>
+                  <p>No client API request data available</p>
                 </div>
               )}
             </CardContent>
@@ -418,4 +433,3 @@ export default function DashboardPage() {
     </AdminLayout>
   );
 }
-

@@ -6,9 +6,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Send, Trash2, Settings } from "lucide-react";
+import { Loader2, Send, Trash2, Settings, Wifi, WifiOff } from "lucide-react";
 import { Toast, useToast } from "@/components/ui/toast";
 import { useClientAuth } from "@/hooks/useClientAuth";
+import { useWebSocket } from "@/hooks/useWebSocket";
 import { textToText } from "@/lib/aiModulesApi";
 
 interface Message {
@@ -25,8 +26,91 @@ export default function LiveTextSessionPage() {
   const [role, setRole] = useState("general");
   const [showSettings, setShowSettings] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [streamingContent, setStreamingContent] = useState("");
+  const [useLiveMode, setUseLiveMode] = useState(true);
+  const [error, setError] = useState("");
+  const [hasAttemptedConnect, setHasAttemptedConnect] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { show: showToast, message: toastMessage, showToast: displayToast, hideToast } = useToast();
+  
+  // WebSocket connection for live streaming
+  const { isConnected, connect: wsConnect, send: wsSend, error: wsError } = useWebSocket({
+    url: "/ws/text-to-text/",
+    onMessage: (data) => {
+      if (data.type === 'start') {
+        setIsStreaming(true);
+        setStreamingContent("");
+        // Add placeholder assistant message for streaming
+        setMessages(prev => [...prev, {
+          id: `streaming-${Date.now()}`,
+          role: "assistant",
+          content: "",
+          timestamp: new Date()
+        }]);
+      } else if (data.type === 'chunk') {
+        // Update streaming content and message simultaneously
+        setStreamingContent(prev => {
+          const newContent = prev + data.content;
+          // Update the last message (assistant message) with streaming content
+          setMessages(msgPrev => {
+            const newMessages = [...msgPrev];
+            const lastMessage = newMessages[newMessages.length - 1];
+            if (lastMessage && lastMessage.role === "assistant" && lastMessage.id.startsWith('streaming-')) {
+              lastMessage.content = newContent;
+            }
+            return newMessages;
+          });
+          return newContent;
+        });
+      } else if (data.type === 'done') {
+        setIsStreaming(false);
+        setIsLoading(false);
+        if (data.full_response) {
+          // Update the streaming message with final response
+          setMessages(prev => {
+            const newMessages = [...prev];
+            const lastMessage = newMessages[newMessages.length - 1];
+            if (lastMessage && lastMessage.role === "assistant" && lastMessage.id.startsWith('streaming-')) {
+              lastMessage.content = data.full_response;
+              lastMessage.id = Date.now().toString(); // Remove streaming prefix
+            }
+            return newMessages;
+          });
+          // Update messages history if provided
+          if (data.messages && Array.isArray(data.messages)) {
+            // Messages are already updated in the list above
+          }
+        }
+        setStreamingContent("");
+      } else if (data.type === 'error') {
+        setIsStreaming(false);
+        setIsLoading(false);
+        // Remove the placeholder streaming message
+        setMessages(prev => prev.filter(msg => !msg.id.startsWith('streaming-')));
+        displayToast(data.message);
+        setStreamingContent("");
+      }
+    },
+    onError: () => {
+      setIsStreaming(false);
+      setIsLoading(false);
+      setMessages(prev => prev.filter(msg => !msg.id.startsWith('streaming-')));
+      // Only show toast if user has explicitly attempted to connect or after first attempt
+      if (hasAttemptedConnect) {
+        displayToast("WebSocket connection error");
+      }
+    },
+    autoConnect: false,
+  });
+  
+  // Connect WebSocket when live mode is enabled
+  useEffect(() => {
+    if (useLiveMode && !isConnected && !hasAttemptedConnect) {
+      setHasAttemptedConnect(true);
+      wsConnect();
+    }
+  }, [useLiveMode, isConnected, wsConnect, hasAttemptedConnect]);
 
   const roleDescriptions: { [key: string]: string } = {
     general: "You are a helpful AI assistant in a live chat session. Provide clear, concise, and friendly responses.",
@@ -81,7 +165,7 @@ export default function LiveTextSessionPage() {
   }, [messages.length]);
 
   const handleSendMessage = async () => {
-    if (!inputText.trim() || isLoading) return;
+    if (!inputText.trim() || isLoading || isStreaming) return;
 
     const userMessage: Message = {
       id: Date.now().toString(),
@@ -93,26 +177,57 @@ export default function LiveTextSessionPage() {
     setMessages((prev) => [...prev, userMessage]);
     setInputText("");
     setIsLoading(true);
+    
+    // Build messages array for conversation history
+    const conversationMessages = messages
+      .filter(msg => !msg.id.startsWith('streaming-'))
+      .map(msg => ({
+        role: msg.role,
+        content: msg.content
+      }));
 
-    try {
-      const response = await textToText({
-        prompt: userMessage.content,
+    if (useLiveMode && isConnected) {
+      // Use WebSocket for live streaming
+      setIsStreaming(true);
+      const sent = wsSend({
+        messages: [...conversationMessages, {role: "user", content: userMessage.content}],
         system_role: roleDescriptions[role],
       });
       
-      const aiMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        role: "assistant",
-        content: response.response,
-        timestamp: new Date(),
-      };
+      if (!sent) {
+        setError("Failed to send message. WebSocket not connected.");
+        setIsLoading(false);
+        setIsStreaming(false);
+        // Fall back to REST API
+        setUseLiveMode(false);
+        // Continue to REST API fallback below
+      } else {
+        return; // Don't fall through to REST API
+      }
+    }
+    
+    // Use REST API as fallback
+    if (!useLiveMode || !isConnected) {
+      try {
+        const response = await textToText({
+          prompt: userMessage.content,
+          system_role: roleDescriptions[role],
+        });
+        
+        const aiMessage: Message = {
+          id: (Date.now() + 1).toString(),
+          role: "assistant",
+          content: response.response,
+          timestamp: new Date(),
+        };
 
-      setMessages((prev) => [...prev, aiMessage]);
-    } catch (error: any) {
-      console.error("Generation error:", error);
-      displayToast(error.message || "Failed to generate response");
-    } finally {
-      setIsLoading(false);
+        setMessages((prev) => [...prev, aiMessage]);
+      } catch (error: any) {
+        console.error("Generation error:", error);
+        displayToast(error.message || "Failed to generate response");
+      } finally {
+        setIsLoading(false);
+      }
     }
   };
 
@@ -153,6 +268,23 @@ export default function LiveTextSessionPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 text-sm">
+              {useLiveMode ? (
+                isConnected ? (
+                  <span className="flex items-center gap-1 text-green-600 dark:text-green-400">
+                    <Wifi className="h-4 w-4" />
+                    Live
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1 text-red-600 dark:text-red-400">
+                    <WifiOff className="h-4 w-4" />
+                    Offline
+                  </span>
+                )
+              ) : (
+                <span className="text-muted-foreground">Standard</span>
+              )}
+            </div>
             <Button
               variant="outline"
               size="sm"
@@ -302,11 +434,11 @@ export default function LiveTextSessionPage() {
             />
             <Button
               onClick={handleSendMessage}
-              disabled={isLoading || !inputText.trim()}
+              disabled={isLoading || isStreaming || !inputText.trim()}
               size="icon"
               className="h-[60px] w-[60px] rounded-xl shrink-0"
             >
-              {isLoading ? (
+              {isLoading || isStreaming ? (
                 <Loader2 className="h-5 w-5 animate-spin" />
               ) : (
                 <Send className="h-5 w-5" />
