@@ -132,38 +132,6 @@ export default function LiveVoiceSessionPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [conversationMessages]);
 
-  // Store conversation in sessionStorage
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      sessionStorage.setItem('liveVoiceConversation', JSON.stringify(conversationMessages));
-      sessionStorage.setItem('liveVoiceSystemRole', systemRole);
-    }
-  }, [conversationMessages, systemRole]);
-
-  // Load conversation from sessionStorage on mount
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const savedConversation = sessionStorage.getItem('liveVoiceConversation');
-      const savedSystemRole = sessionStorage.getItem('liveVoiceSystemRole');
-      
-      if (savedConversation) {
-        try {
-          const messages = JSON.parse(savedConversation);
-          setConversationMessages(messages.map((msg: any) => ({
-            ...msg,
-            timestamp: new Date(msg.timestamp)
-          })));
-        } catch (e) {
-          console.error("Failed to load conversation:", e);
-        }
-      }
-      
-      if (savedSystemRole) {
-        setSystemRole(savedSystemRole);
-      }
-    }
-  }, []);
-
   const formatTime = (seconds: number) => {
     if (!seconds || isNaN(seconds)) return "0:00";
     const mins = Math.floor(seconds / 60);
@@ -173,9 +141,6 @@ export default function LiveVoiceSessionPage() {
 
   const clearConversation = () => {
     setConversationMessages([]);
-    if (typeof window !== 'undefined') {
-      sessionStorage.removeItem('liveVoiceConversation');
-    }
   };
 
   const startRecording = async () => {
