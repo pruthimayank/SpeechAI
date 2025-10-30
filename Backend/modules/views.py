@@ -72,7 +72,7 @@ def _is_module_enabled(plan: SubscriptionPlan, module_key: str) -> bool:
         enabled_modules = []
     return module_key in enabled_modules if enabled_modules else True
 
-def _get_daily_limit(plan: SubscriptionPlan, module_key: str) -> int | None:
+def _get_daily_limit(plan: SubscriptionPlan, module_key: str) -> int:
     limits = plan.limits or {}
 
     per_module = limits.get('per_module')
