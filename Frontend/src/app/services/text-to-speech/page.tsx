@@ -13,6 +13,7 @@ import { Download, Play, Pause, Volume2, Sparkles, Mic, Loader2 } from "lucide-r
 import { textToSpeech } from "@/lib/aiModulesApi";
 import { useClientAuth } from "@/hooks/useClientAuth";
 import { Toast, useToast } from "@/components/ui/toast";
+import { PLAYAI_VOICES, DEFAULT_VOICE } from "@/lib/voices";
 
 export default function TextToSpeechPage() {
   // Authentication
@@ -20,7 +21,7 @@ export default function TextToSpeechPage() {
   const [inputText, setInputText] = useState("");
   const [audioUrl, setAudioUrl] = useState("");
   const [language, setLanguage] = useState("english");
-  const [voice, setVoice] = useState("sarah");
+  const [voice, setVoice] = useState<string>(DEFAULT_VOICE);
   const [model, setModel] = useState("neural");
   const [role, setRole] = useState("general");
   const [speed, setSpeed] = useState([1.0]);
@@ -99,6 +100,7 @@ export default function TextToSpeechPage() {
       // Call the secure API (no API key needed - backend adds it!)
       const response = await textToSpeech({
         prompt: inputText,
+        voice: voice,
       });
       
       // Set the audio URL (base64 encoded with data URI)
@@ -206,23 +208,21 @@ export default function TextToSpeechPage() {
     
     // If the deleted voice was selected, reset to default
     if (voice === voiceId) {
-      setVoice("sarah");
+      setVoice(DEFAULT_VOICE);
     }
   };
 
   const characterCount = inputText.length;
   const maxCharacters = 1000;
 
-  const defaultVoices = [
-    { id: "sarah", name: "Sarah (Female, US)", gender: "female" },
-    { id: "john", name: "John (Male, US)", gender: "male" },
-    { id: "emma", name: "Emma (Female, UK)", gender: "female" },
-    { id: "james", name: "James (Male, UK)", gender: "male" },
-    { id: "maria", name: "Maria (Female, ES)", gender: "female" },
-  ];
+  // Use PlayAI voices from constants
+  const playAiVoices = PLAYAI_VOICES.map((v) => ({
+    id: v,
+    name: v.replace("-PlayAI", ""),
+  }));
 
   const allVoices = [
-    ...defaultVoices,
+    ...playAiVoices,
     ...savedCustomVoices.map((v) => ({
       id: v.id,
       name: `${v.name} (Custom)`,

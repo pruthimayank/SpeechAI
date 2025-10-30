@@ -20,6 +20,43 @@ export default function LoginPage() {
   const [successMessage, setSuccessMessage] = useState("");
 
   useEffect(() => {
+    // Clear localStorage, sessionStorage, and cookies when visiting login page (preserve theme)
+    if (typeof window !== "undefined") {
+      const themeKeys = ["speechai-theme", "vite-ui-theme", "theme", "next-theme"];
+      let savedTheme: { key: string; value: string } | null = null;
+      
+      // Store theme preference before clearing
+      for (const key of themeKeys) {
+        const value = localStorage.getItem(key);
+        if (value) {
+          savedTheme = { key, value };
+          break;
+        }
+      }
+      
+      // Clear all localStorage
+      localStorage.clear();
+      
+      // Clear all sessionStorage
+      sessionStorage.clear();
+      
+      // Clear all cookies
+      document.cookie.split(";").forEach((cookie) => {
+        const eqPos = cookie.indexOf("=");
+        const name = eqPos > -1 ? cookie.substr(0, eqPos).trim() : cookie.trim();
+        // Delete cookie by setting it with empty value
+        document.cookie = `${name}=;path=/`;
+        // Also try with different paths
+        document.cookie = `${name}=;path=/;domain=${window.location.hostname}`;
+        document.cookie = `${name}=;path=/;domain=.${window.location.hostname}`;
+      });
+      
+      // Restore theme preference if found
+      if (savedTheme) {
+        localStorage.setItem(savedTheme.key, savedTheme.value);
+      }
+    }
+    
     // Check if user just signed up
     if (searchParams.get("signup") === "success") {
       setSuccessMessage("Account created successfully! Please sign in.");

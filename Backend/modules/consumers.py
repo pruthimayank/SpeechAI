@@ -358,11 +358,11 @@ class SpeechToSpeechConsumer(AsyncWebsocketConsumer):
     # so no need to override/enforce at the consumer level additionally.
 
     @database_sync_to_async
-    def _call_process_speech_to_gen_speech(self, client, audio_file, system_role, messages=None):
+    def _call_process_speech_to_gen_speech(self, client, audio_file, system_role, messages=None, voice=None):
         """Call process_speech_to_gen_speech from views.py which handles all processing and usage tracking"""
-        return process_speech_to_gen_speech(client, audio_file, system_role, messages)
+        return process_speech_to_gen_speech(client, audio_file, system_role, messages, voice)
 
-    async def process_speech_to_gen_speech(self, audio_base64, system_role, messages=None):
+    async def process_speech_to_gen_speech(self, audio_base64, system_role, messages=None, voice=None):
         """Process speech-to-generated-speech using function from views.py"""
         try:
             import asyncio
@@ -371,7 +371,7 @@ class SpeechToSpeechConsumer(AsyncWebsocketConsumer):
             audio_file.name = "audio.wav"
 
             transcript, generated_text, audio_base64_result = await self._call_process_speech_to_gen_speech(
-                self.client, audio_file, system_role, messages
+                self.client, audio_file, system_role, messages, voice
             )
 
             await self.send(text_data=json.dumps({
@@ -402,6 +402,7 @@ class SpeechToSpeechConsumer(AsyncWebsocketConsumer):
                 audio_base64 = data.get('audio')
                 system_role = data.get('system_role')
                 messages = data.get('messages', [])  # Optional message history
+                voice = data.get('voice')  # Optional voice parameter
 
                 if not audio_base64:
                     await self.send(text_data=json.dumps({
@@ -424,7 +425,7 @@ class SpeechToSpeechConsumer(AsyncWebsocketConsumer):
 
                 try:
                     transcript, generated_text, audio_base64_result = await self.process_speech_to_gen_speech(
-                        audio_base64, system_role, messages
+                        audio_base64, system_role, messages, voice
                     )
 
                     updated_messages = messages + [

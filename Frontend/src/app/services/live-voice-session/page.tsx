@@ -10,6 +10,7 @@ import { Loader2, Mic, Play, Pause, Volume2, Wifi, WifiOff, MessageSquare, User,
 import { Toast, useToast } from "@/components/ui/toast";
 import { useClientAuth } from "@/hooks/useClientAuth";
 import { useWebSocket } from "@/hooks/useWebSocket";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 interface VoiceMessage {
   id: string;
@@ -31,6 +32,7 @@ export default function LiveVoiceSessionPage() {
   const [currentGeneratedText, setCurrentGeneratedText] = useState("");
   const [currentAudioUrl, setCurrentAudioUrl] = useState("");
   const [systemRole, setSystemRole] = useState("You are a helpful, friendly assistant. Respond naturally and conversationally.");
+  const [voice, setVoice] = useState("Thunder-PlayAI");
   const [playingMessageId, setPlayingMessageId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Array<{role: string, content: string}>>([]);
   const [hasAttemptedConnect, setHasAttemptedConnect] = useState(false);
@@ -244,6 +246,7 @@ export default function LiveVoiceSessionPage() {
           audio: audioBase64,
           system_role: systemRole,
           messages: messages || [],
+          voice: voice,
         });
         
         if (!sent) {
@@ -359,17 +362,36 @@ export default function LiveVoiceSessionPage() {
 
           {/* System Role Input */}
           <Card className="mb-4">
-            <CardContent className="pt-6">
-              <Label htmlFor="system-role" className="text-sm font-medium mb-2 block">
-                AI Personality / System Role
-              </Label>
-              <Input
-                id="system-role"
-                value={systemRole}
-                onChange={(e) => setSystemRole(e.target.value)}
-                placeholder="You are a helpful, friendly assistant..."
-                className="w-full"
-              />
+            <CardContent className="pt-6 space-y-4">
+              <div>
+                <Label htmlFor="system-role" className="text-sm font-medium mb-2 block">
+                  AI Personality / System Role
+                </Label>
+                <Input
+                  id="system-role"
+                  value={systemRole}
+                  onChange={(e) => setSystemRole(e.target.value)}
+                  placeholder="You are a helpful, friendly assistant..."
+                  className="w-full"
+                />
+              </div>
+              <div>
+                <Label htmlFor="voice" className="text-sm font-medium mb-2 block">
+                  Voice
+                </Label>
+                <Select value={voice} onValueChange={setVoice}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {["Arista-PlayAI", "Atlas-PlayAI", "Basil-PlayAI", "Briggs-PlayAI", "Calum-PlayAI", "Celeste-PlayAI", "Cheyenne-PlayAI", "Chip-PlayAI", "Cillian-PlayAI", "Deedee-PlayAI", "Fritz-PlayAI", "Gail-PlayAI", "Indigo-PlayAI", "Mamaw-PlayAI", "Mason-PlayAI", "Mikail-PlayAI", "Mitch-PlayAI", "Quinn-PlayAI", "Thunder-PlayAI"].map((v) => (
+                      <SelectItem key={v} value={v}>
+                        {v.replace("-PlayAI", "")}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </CardContent>
           </Card>
         </div>

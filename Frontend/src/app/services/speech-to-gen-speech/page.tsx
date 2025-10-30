@@ -11,6 +11,7 @@ import { useDropzone } from "react-dropzone";
 import { Toast, useToast } from "@/components/ui/toast";
 import { speechToGenSpeech } from "@/lib/aiModulesApi";
 import { useClientAuth } from "@/hooks/useClientAuth";
+import { PLAYAI_VOICES, DEFAULT_VOICE } from "@/lib/voices";
 
 export default function SpeechToGenSpeechPage() {
   const { user: authUser, loading: authLoading } = useClientAuth(true);
@@ -18,6 +19,7 @@ export default function SpeechToGenSpeechPage() {
   const [sourceAudioUrl, setSourceAudioUrl] = useState<string>("");
   const [role, setRole] = useState("general");
   const [language, setLanguage] = useState("english");
+  const [voice, setVoice] = useState(DEFAULT_VOICE);
   const [generatedText, setGeneratedText] = useState("");
   const [audioUrl, setAudioUrl] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -146,7 +148,8 @@ export default function SpeechToGenSpeechPage() {
     try {
       const response = await speechToGenSpeech(
         sourceFile,
-        getSystemRole(role, language)
+        getSystemRole(role, language),
+        voice
       );
 
       setGeneratedText(response.response);
@@ -376,6 +379,22 @@ export default function SpeechToGenSpeechPage() {
                     <SelectItem value="arabic">🇸🇦 Arabic</SelectItem>
                     <SelectItem value="portuguese">🇵🇹 Portuguese</SelectItem>
                     <SelectItem value="russian">🇷🇺 Russian</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Voice</Label>
+                <Select value={voice} onValueChange={setVoice}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PLAYAI_VOICES.map((v) => (
+                      <SelectItem key={v} value={v}>
+                        {v.replace("-PlayAI", "")}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>

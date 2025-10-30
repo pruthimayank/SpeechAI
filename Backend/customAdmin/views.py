@@ -211,7 +211,6 @@ class AdminSessionsAPI(APIView):
             ]
         }, status=200)
 
-
 class AdminRevokeSessionAPI(APIView):
     """Admin can revoke/delete a client session"""
     def delete(self, request, session_id):
@@ -220,10 +219,21 @@ class AdminRevokeSessionAPI(APIView):
         
         try:
             session = CustomSession.objects.get(id=session_id)
-            client_name = session.client.name
+            client = session.client
+            client_name = client.name
+            auth_token = session.auth_token
+            
+            # Delete the session
             session.delete()
+            
+            # Invalidate the client's auth token by clearing it
+            # This ensures the client is logged out immediately
+            if client.auth_token == auth_token:
+                client.auth_token = None
+                client.save(update_fields=['auth_token'])
+            
             return Response({
-                "message": f"Session revoked successfully for {client_name}",
+                "message": f"Session revoked successfully for {client_name}. Client will be logged out automatically.",
                 "session_id": session_id,
             }, status=200)
         except CustomSession.DoesNotExist:

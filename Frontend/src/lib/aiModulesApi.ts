@@ -67,6 +67,7 @@ export async function textToText(
 
 export interface TextToSpeechRequest {
   prompt: string;
+  voice?: string; // Optional voice parameter
 }
 
 export interface TextToSpeechResponse {
@@ -99,6 +100,7 @@ export async function textToSpeech(
 export interface TextToGenSpeechRequest {
   prompt: string;
   system_role: string;
+  voice?: string; // Optional voice parameter
 }
 
 export interface TextToGenSpeechResponse {
@@ -201,6 +203,7 @@ export async function speechToGenText(
 
 export interface SpeechToGenSpeechRequest {
   system_role: string;
+  voice?: string; // Optional voice parameter
 }
 
 export interface SpeechToGenSpeechResponse {
@@ -214,11 +217,15 @@ export interface SpeechToGenSpeechResponse {
  */
 export async function speechToGenSpeech(
   audioFile: File,
-  systemRole: string
+  systemRole: string,
+  voice?: string
 ): Promise<SpeechToGenSpeechResponse> {
   const formData = new FormData();
   formData.append("audio", audioFile);
   formData.append("system_role", systemRole);
+  if (voice) {
+    formData.append("voice", voice);
+  }
   
   const response = await fetch(
     `${API_BASE_URL}/api/modules/prompt/speech-to-gen-speech/`,

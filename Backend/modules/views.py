@@ -231,8 +231,11 @@ class TextToSpeechAPI(APIView):
         if not prompt:
             return Response({"error": "Prompt is required"}, status=400)
 
+        # Get voice parameter, default to Thunder-PlayAI
+        voice = request.data.get("voice", "Thunder-PlayAI")
+
         try:
-            audio_data = generate_text_to_speech(prompt, "Thunder-PlayAI")
+            audio_data = generate_text_to_speech(prompt, voice)
             return Response({"audio": f"data:audio/wav;base64,{audio_data['audio_base64']}"}, status=200)
         except Exception as e:
             return Response({"error": str(e)}, status=500)
@@ -258,16 +261,12 @@ class TextToGenSpeechAPI(APIView):
         if not system_role:
             return Response({"error": "system_role is required"}, status=400)
 
-        # system message / personality
-        # system_role = (
-        #     "You are an angry, nonchalant assistant,"
-        #     "who can use intense, frustrated, sarcastic, and humorous language."
-        #     "You can include curse-like expressions like 'fuck' or 'heck' or 'damn'."
-        # )
+        # Get voice parameter, default to Thunder-PlayAI
+        voice = request.data.get("voice", "Thunder-PlayAI")
 
         try:
             generated_text = generate_text_to_text(prompt, system_role)
-            audio_data = generate_text_to_speech(generated_text, "Thunder-PlayAI")
+            audio_data = generate_text_to_speech(generated_text, voice)
             return Response({"audio": f"data:audio/wav;base64,{audio_data['audio_base64']}", "generated_text": generated_text}, status=200)
         except Exception as e:
             return Response({"error": str(e)}, status=500)
@@ -345,10 +344,13 @@ class SpeechToSpeechAPI(APIView):
         file = request.FILES.get("audio")
         if not file:
             return Response({"error": "audio file is required"}, status=400)
+        
+        # Get voice parameter, default to Thunder-PlayAI
+        voice = request.data.get("voice", "Thunder-PlayAI")
             
         try:
             transcript = generate_speech_to_text(file)
-            audio_data = generate_text_to_speech(transcript, "Thunder-PlayAI")
+            audio_data = generate_text_to_speech(transcript, voice)
             return Response({"audio": f"data:audio/wav;base64,{audio_data['audio_base64']}", "transcript": transcript}, status=200)
         except Exception as e:
             return Response({"error": str(e)}, status=500)
@@ -374,16 +376,13 @@ class SpeechToGenSpeechAPI(APIView):
         if not system_role:
             return Response({"error": "system_role is required"}, status=400)
 
-        # system_role = (
-        #     "You are an angry, nonchalant assistant,"
-        #     "who can use intense, frustrated, sarcastic, and humorous language."
-        #     "You can include curse-like expressions like 'fuck' or 'heck' or 'damn'."
-        # )
+        # Get voice parameter, default to Thunder-PlayAI
+        voice = request.data.get("voice", "Thunder-PlayAI")
 
         try:
             transcript = generate_speech_to_text(file)
             response = generate_text_to_text(transcript, system_role)
-            audio_data = generate_text_to_speech(response, "Thunder-PlayAI")
+            audio_data = generate_text_to_speech(response, voice)
             return Response({"audio": f"data:audio/wav;base64,{audio_data['audio_base64']}", "response": response}, status=200)
         except Exception as e:
             return Response({"error": str(e)}, status=500)
@@ -391,16 +390,27 @@ class SpeechToGenSpeechAPI(APIView):
 #  WEBSOCKET HELPER FUNCTIONS
 # ===========================
 
-def process_speech_to_gen_speech(client: CustomClient, audio_file, system_role, messages=None):
+def process_speech_to_gen_speech(client: CustomClient, audio_file, system_role, messages=None, voice=None):
     """
     Process speech-to-generated-speech with usage tracking and subscription checks.
     Used by WebSocket consumers.
+    
+    Args:
+        client: CustomClient instance
+        audio_file: File-like object containing audio data
+        system_role: System role/personality for AI
+        messages: Optional list of conversation messages [{role, content}, ...]
+        voice: Optional voice name (defaults to Thunder-PlayAI)
     
     Returns: (transcript, generated_text, audio_base64)
     Raises: Exception if limits exceeded or module not enabled
     """
     # Enforce usage limits BEFORE processing - WebSocket services count as +2 usage
     enforce_and_increment_usage(client, MODULE_KEYS['speech-to-gen-speech'], increment_by=2)
+    
+    # Default voice to Thunder-PlayAI if not provided
+    if not voice:
+        voice = "Thunder-PlayAI"
     
     # Step 1: Speech to Text
     transcript = generate_speech_to_text(audio_file)
@@ -426,7 +436,7 @@ def process_speech_to_gen_speech(client: CustomClient, audio_file, system_role, 
     print(f"Generated text: {generated_text}")
 
     # Step 3: Text to Speech
-    audio_data = generate_text_to_speech(generated_text, "Thunder-PlayAI")
+    audio_data = generate_text_to_speech(generated_text, voice)
     audio_base64 = audio_data['audio_base64']
     
     return transcript, generated_text, audio_base64
