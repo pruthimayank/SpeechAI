@@ -133,28 +133,49 @@ export default function DashboardPage() {
     }).filter(m => m.limit > 0);
   };
 
-  const getUsageHistoryForLineChart = () => {
-    // Try to get dailyUsageHistory from usageData (example format)
-    // usageData?.usage_history = [{ date: '2024-06-06', total_used: 123, ... }]
-    // If no usage history exists, mock with just today
-    let history: Array<{ date: string; total_used: number; [key: string]: any }> = [];
-    if (usageData?.usage_history && Array.isArray(usageData.usage_history)) {
-      history = usageData.usage_history.map((d: any) => ({
-        date: d.date,
-        total_used: Number(d.total_used ?? d.used ?? 0),
-        ...d,
+  // Helper: Generate all 24 hours for a day as ["00", "01", ..., "23"]
+  function getAllHourLabels() {
+    return Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
+  }
+
+  // Process the usageData to extract hourly usage for the most recent day (preferably today)
+  // If unavailable, builds a fallback single day with zeros and totalUsed in the current hour.
+  const getUsageHourlyHistoryForLineChart = () => {
+    let hourlyData: Array<{ hour: string; total_used: number; [key: string]: any }> = [];
+    const hourLabels = getAllHourLabels();
+
+    // Try to use usageData?.usage_hourly if available and pick the latest date
+    let hourlyObj: Record<string, any> | undefined = usageData?.usage_hourly;
+
+    let dateLabel: string | undefined;
+    let hoursObj: Record<string, any> | undefined;
+
+    if (hourlyObj && typeof hourlyObj === "object" && Object.keys(hourlyObj).length > 0) {
+      // Pick the most recent date (should match today, but fallback to last available)
+      const allDates = Object.keys(hourlyObj).sort((a, b) => b.localeCompare(a));
+      dateLabel = allDates[0];
+      hoursObj = hourlyObj[dateLabel] as Record<string, any>;
+    }
+
+    // Build the hourly array: [{ hour: "00", total_used: ... }]
+    if (hoursObj) {
+      hourlyData = hourLabels.map((h) => ({
+        hour: h,
+        total_used: Number(hoursObj[h] ?? 0)
       }));
     } else {
-      // fallback to just today
-      history = [
-        {
-          date: new Date().toISOString().slice(0, 10),
-          total_used: totalUsed,
-        },
-      ];
+      // Fallback: single pseudo-day with zeros except for current hour
+      const now = new Date();
+      const currentHour = String(now.getHours()).padStart(2, "0");
+      hourlyData = hourLabels.map((h) => ({
+        hour: h,
+        total_used: h === currentHour ? totalUsed : 0
+      }));
+      dateLabel = now.toISOString().slice(0, 10);
     }
-    return history;
+    return { dateLabel, data: hourlyData };
   };
+
 
   const moduleUsage = getModuleUsage();
   const chartColors = useChartColors();
@@ -187,90 +208,22 @@ export default function DashboardPage() {
     successRate: 85,
   };
 
+  // ---- HOURLY chart data:
+  const { dateLabel: usageChartDate, data: hourlyChartData } = getUsageHourlyHistoryForLineChart();
+
   return (
     <DashboardLayout user={authUser}>
       <div className="space-y-6">
         {/* Welcome Section */}
         <div>
           <h1 className="text-3xl font-bold">Welcome back, {authUser?.name || "User"}!</h1>
-          <p className="text-muted-foreground mt-1">
-            Here's what's happening with your account today.
-          </p>
         </div>
-
-        {/* Stats Cards */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Daily Usage</CardTitle>
-              <BarChart3 className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                {totalUsed} / {totalLimit || "∞"}
-              </div>
-              <div className="mt-2">
-                <Progress value={usagePercentage} className="h-2" />
-              </div>
-              <p className="text-xs text-muted-foreground mt-2">
-                {usagePercentage}% of daily limit used
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Session Requests</CardTitle>
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{sessionInfo?.requests_count?.toLocaleString() || "0"}</div>
-              <p className="text-xs text-muted-foreground mt-2">
-                Total requests this session
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Current Plan</CardTitle>
-              <Zap className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{userPlan?.name || "No Plan"}</div>
-              <Button variant="link" className="p-0 h-auto text-xs mt-2" asChild>
-                <Link href="/billing">View Plans</Link>
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Session Status</CardTitle>
-              <Clock className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center gap-2">
-                <Badge variant={sessionInfo?.is_valid ? "default" : "destructive"}>
-                  {sessionInfo?.is_expired ? "Expired" : (sessionInfo?.is_valid ? "Active" : "Invalid")}
-                </Badge>
-              </div>
-              {userPlan?.name !== "Free" ? sessionInfo?.expires_at && (
-                <p className="text-xs text-muted-foreground mt-2">
-                  Expires: {new Date(sessionInfo.expires_at).toLocaleString()}
-                </p>
-              ) : userPlan?.name === "Free" && (
-                <p className="text-xs text-muted-foreground mt-2">
-                  Expires: Never
-                </p>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-
+        
         {/* Quick Actions */}
         <div>
-          <h2 className="text-xl font-semibold mb-4">Quick Actions</h2>
+          <p className="text-muted-foreground mt-1">
+            Quick Actions
+          </p>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {services.map((service) => {
               const Icon = service.icon;
@@ -292,28 +245,108 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Single Line Chart Section */}
+        {/* Stats Cards */}
+        <div>
+          <p className="text-muted-foreground mt-1">
+            Account Overview
+          </p>
+          <div className="grid gap-4 md:grid-cols-3">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Daily Usage</CardTitle>
+                <BarChart3 className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">
+                  {totalUsed} / {totalLimit || "∞"}
+                </div>
+                <div className="mt-2">
+                  <Progress value={usagePercentage} className="h-2" />
+                </div>
+                <p className="text-xs text-muted-foreground mt-2">
+                  {usagePercentage}% of daily limit used
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">
+                  Session Requests
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Total requests this session
+                  </p>
+                </CardTitle>
+                <TrendingUp className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{sessionInfo?.requests_count?.toLocaleString() || "0"}</div>
+                <div className="flex items-center justify-between gap-2">
+                  {sessionInfo?.expires_at && (() => {
+                    const now = new Date();
+                    const expires = new Date(sessionInfo.expires_at);
+                    const msLeft = expires.getTime() - now.getTime();
+                    if (msLeft <= 0) {
+                      return (
+                        <p className="text-xs text-muted-foreground mt-2">
+                          Session expired
+                        </p>
+                      );
+                    }
+                    const totalSeconds = Math.floor(msLeft / 1000);
+                    const hours = Math.floor(totalSeconds / 3600);
+                    const minutes = Math.floor((totalSeconds % 3600) / 60);
+                    return (
+                      <p className="text-xs text-muted-foreground mt-2">
+                        Expires in:{" "}
+                        {hours > 0 && `${hours}h `}
+                        {minutes > 0 && `${minutes}m `}
+                      </p>
+                    );
+                  })()}
+                  <p className="text-xs text-muted-foreground mt-2">
+                    {sessionInfo?.is_expired ? "Expired" : (sessionInfo?.is_valid ? "Active" : "Expired")}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Current Plan</CardTitle>
+                <Zap className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{userPlan?.name || "No Plan"}</div>
+                <Button variant="link" className="p-0 h-auto text-xs mt-2" asChild>
+                  <Link href="/billing">View Plans</Link>
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+
+        {/* Hourly Usage Line Chart Section (rewritten) */}
         <div className="w-full">
           <Card>
             <CardHeader>
-              <CardTitle>Usage Over Time</CardTitle>
-              <CardDescription>Track your total usage trends</CardDescription>
+              <CardTitle>Usage by Hour</CardTitle>
+              <CardDescription>
+                Requests per hour {usageChartDate ? `for ${usageChartDate}` : ""}
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={340}>
                 {/* Show line attached to dot with dotted lines from both axes */}
                 <LineChart
-                  data={getUsageHistoryForLineChart()}
+                  data={hourlyChartData}
                   margin={{ top: 16, right: 16, left: 0, bottom: 16 }}
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke={chartColors.border} opacity={0.3} />
                   <XAxis
-                    dataKey="date"
-                    tickFormatter={(d: string) =>
-                      typeof d === "string"
-                        ? d.slice(5)
-                        : d
-                    }
+                    dataKey="hour"
+                    tickFormatter={(h: string) => (typeof h === "string" ? `${h}:00` : h)}
+                    interval={2}
                   />
                   <YAxis allowDecimals={false} />
                   <Legend />
@@ -370,6 +403,7 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
         </div>
+
 
         {/* Module Usage Breakdown */}
         {moduleUsage.length > 0 && (
