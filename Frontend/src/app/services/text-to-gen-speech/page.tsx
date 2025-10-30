@@ -66,42 +66,6 @@ export default function TextToGenSpeechPage() {
     return `${roleDescriptions[role]} Always respond in ${languageName}.`;
   };
 
-  // Load conversation from sessionStorage on mount
-  useEffect(() => {
-    const savedMessages = sessionStorage.getItem("textToGenSpeech_conversation");
-    if (savedMessages) {
-      try {
-        const parsed = JSON.parse(savedMessages);
-        setMessages(parsed.map((msg: any) => ({
-          ...msg,
-          timestamp: new Date(msg.timestamp)
-        })));
-      } catch (error) {
-        console.error("Error loading conversation:", error);
-      }
-    }
-  }, []);
-
-  // Save conversation to sessionStorage whenever it changes (exclude audio URLs to save space)
-  useEffect(() => {
-    if (messages.length > 0) {
-      // Remove audio URLs before saving to avoid quota exceeded error
-      const messagesWithoutAudio = messages.map(({ audioUrl, ...rest }) => rest);
-      try {
-        sessionStorage.setItem("textToGenSpeech_conversation", JSON.stringify(messagesWithoutAudio));
-      } catch (error) {
-        console.error("Failed to save conversation:", error);
-        // If still exceeds quota, keep only last 50 messages
-        const recentMessages = messagesWithoutAudio.slice(-50);
-        try {
-          sessionStorage.setItem("textToGenSpeech_conversation", JSON.stringify(recentMessages));
-        } catch (err) {
-          console.error("Failed to save even recent messages:", err);
-        }
-      }
-    }
-  }, [messages]);
-
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -187,7 +151,6 @@ export default function TextToGenSpeechPage() {
   const clearConversation = () => {
     if (confirm("Are you sure you want to clear the conversation?")) {
       setMessages([]);
-      sessionStorage.removeItem("textToGenSpeech_conversation");
       Object.values(audioRefs.current).forEach((audio) => audio.pause());
       audioRefs.current = {};
       setPlayingMessageId(null);
