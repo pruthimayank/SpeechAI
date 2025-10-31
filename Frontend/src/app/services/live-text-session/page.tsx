@@ -31,11 +31,13 @@ export default function LiveTextSessionPage() {
   const [useLiveMode, setUseLiveMode] = useState(true);
   const [error, setError] = useState("");
   const [hasAttemptedConnect, setHasAttemptedConnect] = useState(false);
+  const [isRetrying, setIsRetrying] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const { show: showToast, message: toastMessage, showToast: displayToast, hideToast } = useToast();
   
   // WebSocket connection for live streaming
-  const { isConnected, connect: wsConnect, disconnect: wsDisconnect, send: wsSend, error: wsError } = useWebSocket({
+  const { isConnected, connect: wsConnect, disconnect: wsDisconnect, resetIntentionalDisconnect: wsResetDisconnect, send: wsSend, error: wsError } = useWebSocket({
     url: "/ws/text-to-text/",
     onMessage: (data) => {
       if (data.type === 'start') {
@@ -252,23 +254,62 @@ export default function LiveTextSessionPage() {
   };
 
   const handleRetryConnection = async () => {
+    // Debounce: prevent multiple rapid retry attempts
+    if (isRetrying) {
+      return;
+    }
+
+    // Clear any existing timeout
+    if (retryTimeoutRef.current) {
+      clearTimeout(retryTimeoutRef.current);
+    }
+
+    setIsRetrying(true);
+    
     try {
       displayToast("Retrying WebSocket connection...");
+      
+      // Reset the intentional disconnect flag first
+      wsResetDisconnect();
+      
       // Disconnect if connected
       if (isConnected) {
         wsDisconnect();
         await new Promise(resolve => setTimeout(resolve, 500));
       }
+      
+      // Reset the flag again after disconnect (in case disconnect was called)
+      wsResetDisconnect();
+      
       // Reset connection state
       setHasAttemptedConnect(false);
+      
+      // Small delay to ensure state is reset
+      await new Promise(resolve => setTimeout(resolve, 100));
+      
       // Connect again
       setHasAttemptedConnect(true);
       wsConnect();
+      
+      // Debounce: allow retry again after 2 seconds
+      retryTimeoutRef.current = setTimeout(() => {
+        setIsRetrying(false);
+      }, 2000);
     } catch (error) {
       console.error("Retry connection error:", error);
       displayToast("Failed to retry connection");
+      setIsRetrying(false);
     }
   };
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (retryTimeoutRef.current) {
+        clearTimeout(retryTimeoutRef.current);
+      }
+    };
+  }, []);
 
   if (authLoading) {
     return (
@@ -315,11 +356,11 @@ export default function LiveTextSessionPage() {
                 variant="outline"
                 size="sm"
                 onClick={handleRetryConnection}
-                disabled={isLoading || isStreaming}
+                disabled={isLoading || isStreaming || isRetrying}
                 className="gap-2"
               >
-                <RefreshCw className={`h-4 w-4 ${isLoading || isStreaming ? "animate-spin" : ""}`} />
-                Retry Connection
+                <RefreshCw className={`h-4 w-4 ${(isLoading || isStreaming || isRetrying) ? "animate-spin" : ""}`} />
+                {isRetrying ? "Retrying..." : "Retry Connection"}
               </Button>
             )}
             <Button

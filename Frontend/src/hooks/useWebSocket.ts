@@ -324,6 +324,11 @@ export function useWebSocket(options: UseWebSocketOptions) {
     }
   }, []); // No dependencies - use refs for url and autoConnect
 
+  const resetIntentionalDisconnect = useCallback(() => {
+    console.log("🔄 Resetting intentional disconnect flag...");
+    isIntentionallyDisconnectingRef.current = false;
+  }, []);
+
   const disconnect = useCallback(() => {
     console.log("🔌 Intentionally disconnecting WebSocket...");
     isIntentionallyDisconnectingRef.current = true;
@@ -445,6 +450,7 @@ export function useWebSocket(options: UseWebSocketOptions) {
     error,
     connect,
     disconnect,
+    resetIntentionalDisconnect,
     send,
   };
 }

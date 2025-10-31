@@ -36,15 +36,17 @@ export default function LiveVoiceSessionPage() {
   const [playingMessageId, setPlayingMessageId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Array<{role: string, content: string}>>([]);
   const [hasAttemptedConnect, setHasAttemptedConnect] = useState(false);
+  const [isRetrying, setIsRetrying] = useState(false);
   
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const audioRefsRef = useRef<Map<string, HTMLAudioElement>>(new Map());
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const { show: showToast, message: toastMessage, showToast: displayToast, hideToast } = useToast();
   
   // WebSocket connection for live speech-to-speech
-  const { isConnected, connect: wsConnect, disconnect: wsDisconnect, send: wsSend } = useWebSocket({
+  const { isConnected, connect: wsConnect, disconnect: wsDisconnect, resetIntentionalDisconnect: wsResetDisconnect, send: wsSend } = useWebSocket({
     url: "/ws/speech-to-speech/",
     onMessage: (data) => {
       if (data.type === 'start') {
@@ -149,23 +151,62 @@ export default function LiveVoiceSessionPage() {
   };
 
   const handleRetryConnection = async () => {
+    // Debounce: prevent multiple rapid retry attempts
+    if (isRetrying) {
+      return;
+    }
+
+    // Clear any existing timeout
+    if (retryTimeoutRef.current) {
+      clearTimeout(retryTimeoutRef.current);
+    }
+
+    setIsRetrying(true);
+    
     try {
       displayToast("Retrying WebSocket connection...");
+      
+      // Reset the intentional disconnect flag first
+      wsResetDisconnect();
+      
       // Disconnect if connected
       if (isConnected) {
         wsDisconnect();
         await new Promise(resolve => setTimeout(resolve, 500));
       }
+      
+      // Reset the flag again after disconnect (in case disconnect was called)
+      wsResetDisconnect();
+      
       // Reset connection state
       setHasAttemptedConnect(false);
+      
+      // Small delay to ensure state is reset
+      await new Promise(resolve => setTimeout(resolve, 100));
+      
       // Connect again
       setHasAttemptedConnect(true);
       wsConnect();
+      
+      // Debounce: allow retry again after 2 seconds
+      retryTimeoutRef.current = setTimeout(() => {
+        setIsRetrying(false);
+      }, 2000);
     } catch (error) {
       console.error("Retry connection error:", error);
       displayToast("Failed to retry connection");
+      setIsRetrying(false);
     }
   };
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (retryTimeoutRef.current) {
+        clearTimeout(retryTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const startRecording = async () => {
     try {
@@ -354,11 +395,11 @@ export default function LiveVoiceSessionPage() {
                   variant="outline"
                   size="sm"
                   onClick={handleRetryConnection}
-                  disabled={isProcessing}
+                  disabled={isProcessing || isRetrying}
                   className="gap-2"
                 >
-                  <RefreshCw className={`h-4 w-4 ${isProcessing ? "animate-spin" : ""}`} />
-                  Retry Connection
+                  <RefreshCw className={`h-4 w-4 ${(isProcessing || isRetrying) ? "animate-spin" : ""}`} />
+                  {isRetrying ? "Retrying..." : "Retry Connection"}
                 </Button>
               )}
               {conversationMessages.length > 0 && (
