@@ -2,6 +2,7 @@
 
 import { Sidebar } from "./Sidebar";
 import { Navbar } from "./Navbar";
+import { ChatBot } from "@/components/ChatBot";
 import { ReactNode } from "react";
 
 interface DashboardLayoutProps {
@@ -21,6 +22,7 @@ export function DashboardLayout({ children, user }: DashboardLayoutProps) {
         <Navbar user={user} />
         <main className="py-6 px-4 lg:px-8">{children}</main>
       </div>
+      <ChatBot />
     </div>
   );
 }

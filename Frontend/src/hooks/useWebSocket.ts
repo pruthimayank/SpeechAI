@@ -7,17 +7,17 @@ const getWebSocketUrl = () => {
   // Check if explicitly set
   const wsUrl = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8080";
   if (wsUrl && wsUrl.trim() !== '') {
-    console.log("🌐 Using NEXT_PUBLIC_WS_URL:", wsUrl);
+    // console.log("🌐 Using NEXT_PUBLIC_WS_URL:", wsUrl);
     return wsUrl;
   }
   
   // Default to port 8080 for Daphne (separate from Django REST which is on 8000)
-  console.log("🌐 NEXT_PUBLIC_WS_URL not set, defaulting to ws://localhost:8080");
+  // console.log("🌐 NEXT_PUBLIC_WS_URL not set, defaulting to ws://localhost:8080");
   return "ws://localhost:8080";
 };
 
 const WS_BASE_URL = getWebSocketUrl();
-console.log("🌐 WebSocket Base URL initialized to:", WS_BASE_URL);
+// console.log("🌐 WebSocket Base URL initialized to:", WS_BASE_URL);
 
 export interface WebSocketMessage {
   type: string;
@@ -98,38 +98,32 @@ export function useWebSocket(options: UseWebSocketOptions) {
     }
 
     try {
-      const token = getClientToken();
-      const apiKey = getClientApiKey();
-      
-      if (!token) {
-        const errorMsg = "No authentication token found. Please log in.";
-        console.error("❌ WebSocket Error:", errorMsg);
-        setError(errorMsg);
-        return;
-      }
+      // Get token and API key for initial connection (without validation)
+      const initialToken = getClientToken();
+      const initialApiKey = getClientApiKey();
 
       // Use ref for url to ensure we're using the latest value
       const currentUrl = urlRef.current || url;
-      const fullUrl = `${WS_BASE_URL}${currentUrl}?token=${encodeURIComponent(token)}${apiKey ? `&api_key=${encodeURIComponent(apiKey)}` : ''}`;
+      const fullUrl = `${WS_BASE_URL}${currentUrl}?token=${encodeURIComponent(initialToken || '')}${initialApiKey ? `&api_key=${encodeURIComponent(initialApiKey)}` : ''}`;
       
-      console.log("🔌 WebSocket Debug Info:");
-      console.log("  - WS_BASE_URL env:", process.env.NEXT_PUBLIC_WS_URL || "not set (using default: ws://localhost:8080)");
-      console.log("  - Base URL:", WS_BASE_URL);
-      console.log("  - Path:", currentUrl);
-      console.log("  - Full URL:", fullUrl.replace(token, "[TOKEN_HIDDEN]").replace(apiKey || "", "[API_KEY_HIDDEN]"));
-      console.log("  - Token exists:", !!token);
-      console.log("  - API Key exists:", !!apiKey);
-      console.log("  - Mounted:", mountedRef.current);
-      console.log("  - Intentionally disconnected:", isIntentionallyDisconnectingRef.current);
-      console.log("  - Target port should be: 8080 (for Daphne)");
+      // console.log("🔌 WebSocket Debug Info:");
+      // console.log("  - WS_BASE_URL env:", process.env.NEXT_PUBLIC_WS_URL || "not set (using default: ws://localhost:8080)");
+      // console.log("  - Base URL:", WS_BASE_URL);
+      // console.log("  - Path:", currentUrl);
+      // console.log("  - Full URL:", fullUrl.replace(initialToken || '', "[TOKEN_HIDDEN]").replace(initialApiKey || "", "[API_KEY_HIDDEN]"));
+      // console.log("  - Initial token exists:", !!initialToken);
+      // console.log("  - Initial API Key exists:", !!initialApiKey);
+      // console.log("  - Mounted:", mountedRef.current);
+      // console.log("  - Intentionally disconnected:", isIntentionallyDisconnectingRef.current);
+      // console.log("  - Target port should be: 8080 (for Daphne)");
       
-      console.log("🔄 Creating WebSocket instance...");
-      console.log("  - Full URL (sanitized):", fullUrl.replace(token, "[TOKEN]").replace(apiKey || "", "[API_KEY]"));
+      // console.log("🔄 Creating WebSocket instance...");
+      // console.log("  - Full URL (sanitized):", fullUrl.replace(initialToken || '', "[TOKEN]").replace(initialApiKey || "", "[API_KEY]"));
       
       let ws: WebSocket;
       try {
         ws = new WebSocket(fullUrl);
-        console.log("📝 WebSocket instance created, readyState:", ws.readyState);
+        // console.log("📝 WebSocket instance created, readyState:", ws.readyState);
       } catch (err) {
         console.error("❌ Failed to create WebSocket instance:", err);
         setError(`Failed to create WebSocket: ${err}`);
@@ -138,8 +132,25 @@ export function useWebSocket(options: UseWebSocketOptions) {
 
       ws.onopen = (event) => {
         console.log("✅ WebSocket connected successfully");
-        console.log("  - Event:", event);
-        console.log("  - ReadyState:", ws.readyState);
+        // console.log("  - Event:", event);
+        // console.log("  - ReadyState:", ws.readyState);
+        
+        // Check token and API key when WebSocket opens
+        const token = getClientToken();
+        const apiKey = getClientApiKey();
+        
+        console.log("Initial token check on open:");
+        console.log("  - Token exists:", !!token);
+        console.log("  - API Key exists:", !!apiKey);
+        
+        if (!token) {
+          const errorMsg = "No authentication token found. Please log in.";
+          console.error("❌ WebSocket Error:", errorMsg);
+          setError(errorMsg);
+          ws.close(4001, "Missing authentication token");
+          return;
+        }
+        
         setIsConnected(true);
         setError(null);
         reconnectAttemptsRef.current = 0; // Reset reconnect attempts on success
@@ -147,15 +158,36 @@ export function useWebSocket(options: UseWebSocketOptions) {
         // This ensures reconnection works even after cleanup
         isIntentionallyDisconnectingRef.current = false;
         
-        // Start keepalive ping
+        // Start keepalive ping with token/API key check before each ping
         keepAliveIntervalRef.current = setInterval(() => {
           if (ws.readyState === WebSocket.OPEN) {
             try {
+              // Check token and API key before every ping
+              const currentToken = getClientToken();
+              const currentApiKey = getClientApiKey();
+              
+              // console.log("Token check before ping:");
+              // console.log("  - Token exists:", !!currentToken);
+              // console.log("  - API Key exists:", !!currentApiKey);
+              
+              if (!currentToken) {
+                // console.error("❌ Token missing before ping, closing connection");
+                setError("Authentication token expired. Please log in again.");
+                ws.close(4001, "Missing authentication token");
+                return;
+              }
+              if (!currentApiKey) {
+                // console.error("❌ API Key missing before ping, closing connection");
+                setError("API Key missing. Please check your API key.");
+                ws.close(4002, "Missing API key");
+                return;
+              }
+              
               // Send a ping message
               ws.send(JSON.stringify({ type: 'ping' }));
-              console.log("💓 Keepalive ping sent");
+              console.log("🏓ping");
             } catch (err) {
-              console.error("❌ Failed to send keepalive ping:", err);
+              console.error("❌ Failed to send ping:", err);
             }
           }
         }, KEEPALIVE_INTERVAL);
@@ -169,11 +201,11 @@ export function useWebSocket(options: UseWebSocketOptions) {
           
           // Handle pong responses (silently)
           if (data.type === 'pong') {
-            console.log("💓 Keepalive pong received");
+            console.log("🏓pong");
             return;
           }
           
-          console.log("📨 WebSocket message received:", data.type || "unknown");
+          // console.log("📨 WebSocket message received:", data.type || "unknown");
           callbacksRef.current.onMessage?.(data);
         } catch (err) {
           console.error("❌ Failed to parse WebSocket message:", err);
@@ -184,7 +216,7 @@ export function useWebSocket(options: UseWebSocketOptions) {
       ws.onerror = (event) => {
         console.error("❌ WebSocket error event:", event);
         console.error("  - ReadyState:", ws.readyState);
-        console.error("  - URL:", fullUrl.replace(token, "[TOKEN_HIDDEN]"));
+        console.error("  - URL:", fullUrl.replace(initialToken || '', "[TOKEN_HIDDEN]").replace(initialApiKey || "", "[API_KEY_HIDDEN]"));
         console.error("  - Error details:", {
           type: event.type,
           target: event.target,
@@ -210,12 +242,12 @@ export function useWebSocket(options: UseWebSocketOptions) {
       };
 
       ws.onclose = (event) => {
-        console.log("🔌 WebSocket closed:");
-        console.log("  - Code:", event.code);
-        console.log("  - Reason:", event.reason || "No reason provided");
-        console.log("  - Was clean:", event.wasClean);
-        console.log("  - Intentionally disconnected:", isIntentionallyDisconnectingRef.current);
-        console.log("  - URL:", fullUrl.replace(token, "[TOKEN_HIDDEN]"));
+        // console.log("🔌 WebSocket closed:");
+        // console.log("  - Code:", event.code);
+        // console.log("  - Reason:", event.reason || "No reason provided");
+        // console.log("  - Was clean:", event.wasClean);
+        // console.log("  - Intentionally disconnected:", isIntentionallyDisconnectingRef.current);
+        // console.log("  - URL:", fullUrl.replace(initialToken || '', "[TOKEN_HIDDEN]").replace(initialApiKey || "", "[API_KEY_HIDDEN]"));
         
         // Log specific close code meanings
         const closeCodeMeanings: Record<number, string> = {
@@ -228,7 +260,7 @@ export function useWebSocket(options: UseWebSocketOptions) {
           4001: "Missing authentication token",
           4003: "Authentication failed / Invalid token",
         };
-        console.log("  - Meaning:", closeCodeMeanings[event.code] || "Unknown code");
+        // console.log("  - Meaning:", closeCodeMeanings[event.code] || "Unknown code");
         
         // Stop keepalive
         if (keepAliveIntervalRef.current) {
