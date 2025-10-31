@@ -7,13 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Upload, Play, Pause, Download, FileAudio, Sparkles, RefreshCw, Mic, Loader2, Wifi, WifiOff } from "lucide-react";
+import { Upload, Play, Pause, Download, FileAudio, Sparkles, RefreshCw, Mic, Loader2 } from "lucide-react";
 import { useDropzone } from "react-dropzone";
 import { Slider } from "@/components/ui/slider";
 import { Toast, useToast } from "@/components/ui/toast";
-import { speechToGenSpeech } from "@/lib/aiModulesApi";
+import { speechToSpeech } from "@/lib/aiModulesApi";
 import { useClientAuth } from "@/hooks/useClientAuth";
-import { useWebSocket } from "@/hooks/useWebSocket";
 import { PLAYAI_VOICES, DEFAULT_VOICE } from "@/lib/voices";
 
 export default function SpeechToSpeechPage() {
@@ -46,62 +45,10 @@ export default function SpeechToSpeechPage() {
   const [transformedCurrentTime, setTransformedCurrentTime] = useState(0);
   const [transformedDuration, setTransformedDuration] = useState(0);
   const [transcript, setTranscript] = useState("");
-  const [useLiveMode, setUseLiveMode] = useState(true);
-  const [isStreaming, setIsStreaming] = useState(false);
-  const [messages, setMessages] = useState<Array<{role: string, content: string}>>([]); // Conversation history
-  const [hasAttemptedConnect, setHasAttemptedConnect] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   const sourceAudioRef = useRef<HTMLAudioElement>(null);
   const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const { show: showToast, message: toastMessage, showToast: displayToast, hideToast } = useToast();
-  
-  // WebSocket connection for speech-to-speech
-  const { isConnected, connect: wsConnect, send: wsSend } = useWebSocket({
-    url: "/ws/speech-to-speech/",
-    onMessage: (data) => {
-      if (data.type === 'start') {
-        setIsStreaming(true);
-        setTranscript("");
-        setTransformedAudioUrl("");
-      } else if (data.type === 'transcript') {
-        setTranscript(data.transcript);
-      } else if (data.type === 'audio') {
-        setTransformedAudioUrl(data.audio);
-        if (data.transcript) {
-          setTranscript(data.transcript);
-        }
-        // Update messages history if provided
-        if (data.messages && Array.isArray(data.messages)) {
-          setMessages(data.messages);
-        }
-      } else if (data.type === 'done') {
-        setIsStreaming(false);
-        setIsLoading(false);
-      } else if (data.type === 'error') {
-        setIsStreaming(false);
-        setIsLoading(false);
-        setError(data.message);
-        displayToast(data.message);
-      }
-    },
-    onError: () => {
-      setIsStreaming(false);
-      setIsLoading(false);
-      // Only show error toast if connection was attempted (not on initial page load)
-      if (hasAttemptedConnect) {
-        displayToast("WebSocket connection error");
-      }
-    },
-    autoConnect: false,
-  });
-  
-  // Connect WebSocket when live mode is enabled
-  useEffect(() => {
-    if (useLiveMode && !isConnected && !hasAttemptedConnect) {
-      setHasAttemptedConnect(true);
-      wsConnect();
-    }
-  }, [useLiveMode, isConnected, wsConnect, hasAttemptedConnect]);
 
   useEffect(() => {
     // Load saved custom voices from localStorage
@@ -149,113 +96,21 @@ export default function SpeechToSpeechPage() {
     setTransformedAudioUrl("");
     setTranscript("");
     
-    // Convert file to base64 for WebSocket
-    const fileToBase64 = (file: File): Promise<string> => {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const base64 = (reader.result as string).split(',')[1]; // Remove data:audio/...;base64, prefix
-          resolve(base64);
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    };
-    
-    if (useLiveMode) {
-      // Try to connect if not connected
-      if (!isConnected) {
-        wsConnect();
-        await new Promise(resolve => setTimeout(resolve, 500));
-      }
+    try {
+      // Determine voice - use targetVoice if not "same", otherwise default to Thunder-PlayAI
+      const selectedVoice = targetVoice !== "same" ? targetVoice : DEFAULT_VOICE;
       
-      if (isConnected) {
-        try {
-          // Convert file to base64
-          const audioBase64 = await fileToBase64(sourceFile);
-          
-          // Get system role based on selected role
-          const getSystemRole = (role: string) => {
-            const roleDescriptions: { [key: string]: string } = {
-              general: "You are a helpful assistant.",
-              teacher: "You are an educational teacher who explains concepts clearly.",
-              doctor: "You are a medical professional providing health information.",
-              lawyer: "You are a legal expert providing legal information.",
-              "customer-service": "You are a friendly customer service representative.",
-              "news-reporter": "You are a professional news reporter.",
-              storyteller: "You are an engaging storyteller.",
-              poet: "You are a creative poet.",
-              comedian: "You are a funny comedian.",
-              "business-professional": "You are a business professional.",
-              "technical-expert": "You are a technical expert.",
-              "casual-friend": "You are a casual and friendly companion.",
-            };
-            return roleDescriptions[role] || roleDescriptions.general;
-          };
-
-          // Determine voice - use targetVoice if not "same", otherwise default to Thunder-PlayAI
-          const selectedVoice = targetVoice !== "same" ? targetVoice : DEFAULT_VOICE;
-
-          // Send via WebSocket with message history
-          const sent = wsSend({
-            type: 'audio',
-            audio: audioBase64,
-            system_role: getSystemRole(role),
-            messages: messages || [], // Include conversation history if available
-            voice: selectedVoice,
-          });
-          
-          if (!sent) {
-            setError("Failed to send audio. WebSocket not connected.");
-            setIsLoading(false);
-          }
-          return; // Don't fall through to REST API
-        } catch (error: any) {
-          setError(error.message || "Failed to process audio");
-          setIsLoading(false);
-          return;
-        }
-      } else {
-        // Connection failed, fall back
-        setError("WebSocket connection failed. Falling back to REST API.");
-        setUseLiveMode(false);
-      }
-    }
-    
-    // Use REST API as fallback
-    if (!useLiveMode || !isConnected) {
-      try {
-        // Get system role based on selected role
-        const getSystemRole = (role: string) => {
-          const roleDescriptions: { [key: string]: string } = {
-            general: "You are a helpful assistant.",
-            teacher: "You are an educational teacher who explains concepts clearly.",
-            doctor: "You are a medical professional providing health information.",
-            lawyer: "You are a legal expert providing legal information.",
-            "customer-service": "You are a friendly customer service representative.",
-            "news-reporter": "You are a professional news reporter.",
-            storyteller: "You are an engaging storyteller.",
-            poet: "You are a creative poet.",
-            comedian: "You are a funny comedian.",
-            "business-professional": "You are a business professional.",
-            "technical-expert": "You are a technical expert.",
-            "casual-friend": "You are a casual and friendly companion.",
-          };
-          return roleDescriptions[role] || roleDescriptions.general;
-        };
-
-        // Determine voice - use targetVoice if not "same", otherwise default to Thunder-PlayAI
-        const selectedVoice = targetVoice !== "same" ? targetVoice : DEFAULT_VOICE;
-        
-        const response = await speechToGenSpeech(sourceFile, getSystemRole(role), selectedVoice);
-        setTransformedAudioUrl(response.audio);
-        setIsLoading(false);
-      } catch (error: any) {
-        console.error("Transformation error:", error);
-        setError(error.message || "Unable to transform speech. Please try again.");
-        setTransformedAudioUrl("");
-        setIsLoading(false);
-      }
+      // Use speech-to-speech API (transcribes and converts to new voice, no AI generation)
+      const response = await speechToSpeech(sourceFile, selectedVoice);
+      setTransformedAudioUrl(response.audio);
+      setTranscript(response.transcript || "");
+      setIsLoading(false);
+    } catch (error: any) {
+      console.error("Transformation error:", error);
+      setError(error.message || "Unable to transform speech. Please try again.");
+      setTransformedAudioUrl("");
+      setTranscript("");
+      setIsLoading(false);
     }
   };
 

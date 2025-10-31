@@ -7,11 +7,18 @@ import { Badge } from "@/components/ui/badge";
 import { Users, Activity, TrendingUp, AlertCircle, Loader2, ShoppingCart } from "lucide-react";
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Legend, ResponsiveContainer } from "recharts";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
-import { getAllClients } from "@/lib/clientsApi";
+import { getAllClients, getClientUsage, type Client } from "@/lib/clientsApi";
 import { getAllPlans } from "@/lib/plansApi";
 import { getAllSessions } from "@/lib/sessionsApi";
 import { getAllPurchases, type Purchase } from "@/lib/purchasesApi";
 import { useChartColors } from "@/lib/chartColors";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export default function DashboardPage() {
   const { admin, loading } = useAdminAuth(true);
@@ -20,6 +27,9 @@ export default function DashboardPage() {
   const [sessions, setSessions] = useState<any[]>([]);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [dataLoading, setDataLoading] = useState(true);
+  const [selectedClientId, setSelectedClientId] = useState<string>("");
+  const [clientUsageData, setClientUsageData] = useState<any>(null);
+  const [usageLoading, setUsageLoading] = useState(false);
 
   useEffect(() => {
     async function fetchData() {
@@ -46,6 +56,31 @@ export default function DashboardPage() {
       fetchData();
     }
   }, [loading, admin]);
+
+  // Fetch client usage when client is selected
+  useEffect(() => {
+    async function fetchClientUsage() {
+      if (!selectedClientId || selectedClientId === "") {
+        setClientUsageData(null);
+        return;
+      }
+
+      try {
+        setUsageLoading(true);
+        const usage = await getClientUsage(parseInt(selectedClientId));
+        setClientUsageData(usage);
+      } catch (error) {
+        console.error("Error fetching client usage:", error);
+        setClientUsageData(null);
+      } finally {
+        setUsageLoading(false);
+      }
+    }
+
+    if (selectedClientId) {
+      fetchClientUsage();
+    }
+  }, [selectedClientId]);
 
   if (loading || dataLoading) {
     return (
@@ -144,25 +179,27 @@ export default function DashboardPage() {
 
   const chartColors = useChartColors();
 
-  // Prepare total requests per client data
-  const totalRequestsPerClient: { name: string; requests: number }[] = clients
-    .map((client) => {
-      const clientSessions = sessions.filter(
-        (s) => s.client_id === client.id
-      );
-      const requestsSum = clientSessions.reduce((sum, sess) => sum + (sess.requests_count || 0), 0);
-      console.log(client.username, requestsSum);
-      return {
-        name:
-          client.username && client.username.length > 15
-            ? client.username.substring(0, 15) + "..."
-            : client.username || client.name || `Client ${client.id}`,
-        requests: requestsSum,
-      };
-    })
-    .filter((item) => item.requests > 0)
-    .sort((a, b) => b.requests - a.requests)
-    .slice(0, 10);
+  // Get usage history for line chart (last 15 days)
+  const getClientUsageHistoryForLineChart = () => {
+    const usageHistory = clientUsageData?.usage_history || [];
+    
+    if (usageHistory.length === 0) {
+      return [];
+    }
+    
+    // Sort by date (most recent first) and take last 15 days
+    return usageHistory
+      .sort((a: any, b: any) => b.date.localeCompare(a.date))
+      .slice(0, 15)
+      .reverse() // Reverse to show oldest to newest
+      .map((item: any) => ({
+        date: new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        total_used: item.total_used || 0
+      }));
+  };
+
+  const clientUsageHistoryData = getClientUsageHistoryForLineChart();
+  const selectedClient = clients.find(c => c.id?.toString() === selectedClientId);
 
   return (
     <AdminLayout admin={admin}>
@@ -199,38 +236,134 @@ export default function DashboardPage() {
           })}
         </div>
 
-        {/* Charts Row */}
-        <div className="grid gap-6 md:grid-cols-2">
-          {/* Total Requests Per Client Chart */}
-          <Card>
-            <CardHeader>
-              <CardTitle>API Requests By Client</CardTitle>
-              <CardDescription>Total requests per client (top 10)</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {totalRequestsPerClient.length > 0 ? (
-                <ResponsiveContainer width="100%" height={300}>
-                  <BarChart data={totalRequestsPerClient}>
+        {/* Client Usage History Chart */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>Client Usage History</CardTitle>
+                <CardDescription>Daily usage history for selected client (last 15 days)</CardDescription>
+              </div>
+              <div className="w-64">
+                <Select value={selectedClientId || undefined} onValueChange={setSelectedClientId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a client" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {clients
+                      .filter((client) => client.id != null)
+                      .map((client) => (
+                        <SelectItem key={client.id} value={client.id!.toString()}>
+                          {client.name} ({client.username})
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {!selectedClientId || selectedClientId === "" ? (
+              <div className="h-[400px] flex items-center justify-center text-muted-foreground">
+                <p>Please select a client to view usage history</p>
+              </div>
+            ) : usageLoading ? (
+              <div className="h-[400px] flex items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+              </div>
+            ) : clientUsageHistoryData.length > 0 ? (
+              <div>
+                <div className="mb-4 py-4 border border-y-1 border-x-0 border-gray-500">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                    <div>
+                      <p className="text-muted-foreground">Client</p>
+                      <p className="font-semibold">{clientUsageData?.client_name || "N/A"}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Plan</p>
+                      <p className="font-semibold">{clientUsageData?.plan || "N/A"}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Today's Usage</p>
+                      <p className="font-semibold">
+                        {clientUsageHistoryData[clientUsageHistoryData.length - 1]?.total_used || 0}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Status</p>
+                      <p className={`font-semibold ${clientUsageData?.is_subscription_expired ? "text-red-600" : "text-green-600"}`}>
+                        {clientUsageData?.is_subscription_expired ? "Expired" : "Active"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <ResponsiveContainer width="100%" height={340}>
+                  <LineChart data={clientUsageHistoryData} margin={{ top: 16, right: 16, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke={chartColors.border} opacity={0.3} />
                     <XAxis
-                      dataKey="name"
-                      angle={-45}
-                      textAnchor="end"
-                      height={80}
-                      interval={0}
+                      dataKey="date"
+                      type="category"
                     />
-                    <YAxis />
-                    <Bar dataKey="requests" fill={chartColors.primary} />
-                  </BarChart>
+                    <YAxis allowDecimals={false} type="number" />
+                    <Legend />
+                    <Line
+                      type="monotone"
+                      dataKey="total_used"
+                      name="Total Used"
+                      stroke={chartColors.primary}
+                      strokeWidth={2}
+                      dot={(props: any) => {
+                        const { cx, cy } = props;
+                        return (
+                          <>
+                            {/* Dotted line from X axis to dot */}
+                            <line
+                              x1={cx}
+                              x2={cx}
+                              y1={cy}
+                              y2={280}
+                              stroke={chartColors.primary}
+                              strokeDasharray="12 12"
+                              strokeWidth={1}
+                              opacity={0.65}
+                            />
+                            {/* Dotted line from Y axis to dot */}
+                            <line
+                              x1={60}
+                              x2={cx}
+                              y1={cy}
+                              y2={cy}
+                              stroke={chartColors.primary}
+                              strokeDasharray="12 12"
+                              strokeWidth={0}
+                              opacity={0.65}
+                            />
+                            {/* Dot itself */}
+                            <circle
+                              cx={cx}
+                              cy={cy}
+                              r={6}
+                              fill={chartColors.primary}
+                              stroke="white"
+                              strokeWidth={2}
+                            />
+                          </>
+                        );
+                      }}
+                    />
+                  </LineChart>
                 </ResponsiveContainer>
-              ) : (
-                <div className="h-[300px] flex items-center justify-center text-muted-foreground">
-                  <p>No client API request data available</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+              </div>
+            ) : (
+              <div className="h-[400px] flex items-center justify-center text-muted-foreground">
+                <p>No usage history available for this client</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
+        {/* Charts Row */}
+        <div className="grid gap-6 md:grid-cols-2">
           {/* Purchase Status Chart */}
           <Card>
             <CardHeader>
@@ -326,45 +459,6 @@ export default function DashboardPage() {
               ) : (
                 <div className="h-[300px] flex items-center justify-center text-muted-foreground">
                   <p>No session data available</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Clients by Plan Chart */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Clients by Subscription Plan</CardTitle>
-              <CardDescription>Distribution of clients across plans</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {clients.length > 0 && plans.length > 0 ? (
-                <ResponsiveContainer width="100%" height={300}>
-                  <LineChart
-                    data={plans
-                      .map((plan) => ({
-                        name: plan.name,
-                        clients: clients.filter(
-                          (c) => c.subscription_plan?.id === plan.id
-                        ).length,
-                      }))
-                      .filter((item) => item.clients > 0)}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke={chartColors.border} opacity={0.3} />
-                    <XAxis dataKey="name" type="category" />
-                    <YAxis type="number" />
-                    <Line
-                      type="monotone"
-                      dataKey="clients"
-                      stroke={chartColors.primary}
-                      strokeWidth={3}
-                      dot={{ r: 6, fill: chartColors.primary }}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="h-[300px] flex items-center justify-center text-muted-foreground">
-                  <p>No client data available</p>
                 </div>
               )}
             </CardContent>

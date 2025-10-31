@@ -58,11 +58,17 @@ class CustomClient(models.Model):
             else:
                 self.subscription_expires_at = datetime.utcnow() + timedelta(days=30)
         
-        # Reset usage when switching plans
+        # Reset usage when switching plans (preserve history structure)
+        today = datetime.utcnow().strftime('%Y-%m-%d')
+        existing_history = self.usage.get('history', {}) if self.usage else {}
         self.usage = {
-            'last_reset': datetime.utcnow().strftime('%Y-%m-%d'),
-            'modules': {}
+            'last_reset': today,
+            'history': existing_history,  # Preserve existing history
+            'modules': {}  # Reset today's usage
         }
+        # Initialize today's entry in history if not exists
+        if today not in existing_history:
+            self.usage['history'][today] = {}
         self.save()
         
         # Create history record (SubscriptionHistory is defined below)

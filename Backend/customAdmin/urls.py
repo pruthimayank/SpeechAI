@@ -5,7 +5,8 @@ from .views import (
     AdminApprovePurchaseAPI, 
     AdminDeclinePurchaseAPI,
     AdminSessionsAPI,
-    AdminRevokeSessionAPI
+    AdminRevokeSessionAPI,
+    AdminClientUsageAPI
 )
 
 urlpatterns = [
@@ -18,4 +19,6 @@ urlpatterns = [
     # Session management
     path('sessions/', AdminSessionsAPI.as_view(), name='admin-sessions'),
     path('sessions/<int:session_id>/revoke/', AdminRevokeSessionAPI.as_view(), name='admin-revoke-session'),
+    # Client usage
+    path('clients/<int:client_id>/usage/', AdminClientUsageAPI.as_view(), name='admin-client-usage'),
 ]

@@ -1,5 +1,5 @@
 import io, os, base64, ssl, certifi, httpx
-from datetime import datetime
+from datetime import datetime, timedelta
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from groq import Groq
@@ -55,15 +55,56 @@ MODULE_KEYS = {
 def _today_str():
     return datetime.utcnow().strftime('%Y-%m-%d')
 
-def _reset_usage_if_needed(client: CustomClient):
+def _cleanup_old_history(usage):
+    """Remove history entries older than 15 days"""
+    history = usage.get('history', {})
+    if not history:
+        return
+    
+    today = datetime.utcnow()
+    cutoff_date = today - timedelta(days=15)
+    cutoff_str = cutoff_date.strftime('%Y-%m-%d')
+    
+    # Remove entries older than 15 days
+    keys_to_remove = [date for date in history.keys() if date < cutoff_str]
+    for key in keys_to_remove:
+        del history[key]
+    
+    usage['history'] = history
+
+def _initialize_daily_usage(client: CustomClient):
+    """Initialize today's usage in history and current modules"""
     usage = client.usage or {}
     today = _today_str()
-    last_reset = usage.get('last_reset')
-    if last_reset != today:
-        usage['last_reset'] = today
+    
+    # Initialize history if needed
+    if 'history' not in usage:
+        usage['history'] = {}
+    
+    history = usage['history']
+    
+    # If today's entry doesn't exist, initialize it
+    if today not in history:
+        history[today] = {}
+        usage['history'] = history
+    
+    # Initialize modules for today based on history
+    if 'modules' not in usage:
         usage['modules'] = {}
-        client.usage = usage
-        client.save(update_fields=['usage'])
+    
+    modules = usage['modules']
+    today_usage = history[today]
+    
+    # Sync modules with today's history
+    for module_key, count in today_usage.items():
+        modules[module_key] = {'requests_today': count}
+    
+    # Cleanup old history (keep max 15 days)
+    _cleanup_old_history(usage)
+    
+    usage['last_reset'] = today
+    client.usage = usage
+    client.save(update_fields=['usage'])
 
 def _is_module_enabled(plan: SubscriptionPlan, module_key: str) -> bool:
     try:
@@ -107,21 +148,37 @@ def enforce_and_increment_usage(client: CustomClient, module_key: str, increment
     # Check module access
     if not _is_module_enabled(plan, module_key):
         raise Exception('Module not enabled for current plan')
-    # Reset usage by day
-    _reset_usage_if_needed(client)
+    
+    # Initialize daily usage and history
+    _initialize_daily_usage(client)
+    
     # Read current count
     usage = client.usage or {}
-    modules_usage = usage.setdefault('modules', {})
-    module_usage = modules_usage.setdefault(module_key, {})
-    requests_today = int(module_usage.get('requests_today', 0))
+    today = _today_str()
+    
+    # Get today's usage from history
+    history = usage.get('history', {})
+    today_usage = history.get(today, {})
+    requests_today = int(today_usage.get(module_key, 0))
+    
     # Check limit - ensure we don't exceed limit after increment
     limit = _get_daily_limit(plan, module_key)
     if limit is not None and (requests_today + increment_by) > int(limit):
         raise Exception('Daily request limit reached')
-    # Increment and persist
-    module_usage['requests_today'] = requests_today + increment_by
-    modules_usage[module_key] = module_usage
+    
+    # Increment today's usage in history
+    today_usage[module_key] = requests_today + increment_by
+    history[today] = today_usage
+    usage['history'] = history
+    
+    # Also update modules for backward compatibility
+    modules_usage = usage.setdefault('modules', {})
+    modules_usage[module_key] = {'requests_today': today_usage[module_key]}
     usage['modules'] = modules_usage
+    
+    # Cleanup old history (keep max 15 days)
+    _cleanup_old_history(usage)
+    
     client.usage = usage
     client.save(update_fields=['usage'])
 

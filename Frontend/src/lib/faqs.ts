@@ -43,7 +43,7 @@ export const FAQs: FAQ[] = [
   {
     question: "What is an API key?",
     answer: "An API key is a unique identifier that allows you to access SpeechAI services programmatically. You can find your API key in your account settings. Keep it secure and don't share it publicly.",
-    keywords: ["api", "api key", "key", "token", "access", "programmatic", "integration"]
+    keywords: ["api", "api key", "key", "access", "programmatic", "integration"]
   },
   {
     question: "How do I use the live text session?",
@@ -133,6 +133,6 @@ export function findFAQMatch(query: string): FAQ | null {
  * Get a default response when no FAQ matches
  */
 export function getDefaultResponse(): string {
-  return "I'm here to help with FAQs about SpeechAI! Try asking about:\n\n• What SpeechAI is\n• Getting started\n• Subscription plans\n• Usage limits\n• Available services\n• Account management\n\nIf you need more specific help, please contact our support team.";
+  return "I'm here to help with FAQs about SpeechAI! Try asking about:\n\n• SpeechAI \n• Getting started\n• Subscription plans\n• Usage limits\n• Available services\n• Account management\n\nIf you need more specific help, please contact our support team.";
 }
 
