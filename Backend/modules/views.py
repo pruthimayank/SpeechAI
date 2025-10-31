@@ -246,7 +246,7 @@ class TextToTextAPI(APIView):
         request.client = client
 
         try:
-            enforce_and_increment_usage(client, MODULE_KEYS['text-to-text'], increment_by=1)
+            enforce_and_increment_usage(client, MODULE_KEYS['text-to-text'], increment_by=2)
         except Exception as e:
             return Response({"error": str(e)}, status=403)
 
@@ -280,7 +280,7 @@ class TextToSpeechAPI(APIView):
         request.client = client
         
         try:
-            enforce_and_increment_usage(client, MODULE_KEYS['text-to-speech'], increment_by=1)
+            enforce_and_increment_usage(client, MODULE_KEYS['text-to-speech'], increment_by=2)
         except Exception as e:
             return Response({"error": str(e)}, status=403)
 
@@ -306,7 +306,7 @@ class TextToGenSpeechAPI(APIView):
         request.client = client
         
         try:
-            enforce_and_increment_usage(client, MODULE_KEYS['text-to-gen-speech'], increment_by=1)
+            enforce_and_increment_usage(client, MODULE_KEYS['text-to-gen-speech'], increment_by=2)
         except Exception as e:
             return Response({"error": str(e)}, status=403)
 
@@ -337,7 +337,7 @@ class SpeechToTextAPI(APIView):
         request.client = client
         
         try:
-            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-text'], increment_by=1)
+            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-text'], increment_by=2)
         except Exception as e:
             return Response({"error": str(e)}, status=403)
 
@@ -360,7 +360,7 @@ class SpeechToGenTextAPI(APIView):
         request.client = client
 
         try:
-            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-gen-text'], increment_by=1)
+            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-gen-text'], increment_by=2)
         except Exception as e:
             return Response({"error": str(e)}, status=403)
 
@@ -421,7 +421,7 @@ class SpeechToGenSpeechAPI(APIView):
         request.client = client
 
         try:
-            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-gen-speech'], increment_by=2)
+            enforce_and_increment_usage(client, MODULE_KEYS['speech-to-gen-speech'], increment_by=4)
         except Exception as e:
             return Response({"error": str(e)}, status=403)
 
@@ -463,7 +463,7 @@ def process_speech_to_gen_speech(client: CustomClient, audio_file, system_role, 
     Raises: Exception if limits exceeded or module not enabled
     """
     # Enforce usage limits BEFORE processing - WebSocket services count as +2 usage
-    enforce_and_increment_usage(client, MODULE_KEYS['speech-to-gen-speech'], increment_by=2)
+    enforce_and_increment_usage(client, MODULE_KEYS['speech-to-gen-speech'], increment_by=4)
     
     # Default voice to Thunder-PlayAI if not provided
     if not voice:

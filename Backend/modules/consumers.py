@@ -207,7 +207,7 @@ class TextToTextConsumer(AsyncWebsocketConsumer):
                     return
                     
                 await database_sync_to_async(enforce_and_increment_usage)(
-                    self.client, MODULE_KEYS['text-to-text'], increment_by=2
+                    self.client, MODULE_KEYS['text-to-text'], increment_by=4
                 )
             except Exception as e:
                 await self.send(text_data=json.dumps({
