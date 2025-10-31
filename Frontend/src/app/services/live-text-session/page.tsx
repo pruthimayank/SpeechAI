@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Send, Trash2, Settings, Wifi, WifiOff } from "lucide-react";
+import { Loader2, Send, Trash2, Settings, Wifi, WifiOff, RefreshCw } from "lucide-react";
 import { Toast, useToast } from "@/components/ui/toast";
 import { useClientAuth } from "@/hooks/useClientAuth";
 import { useWebSocket } from "@/hooks/useWebSocket";
@@ -35,7 +35,7 @@ export default function LiveTextSessionPage() {
   const { show: showToast, message: toastMessage, showToast: displayToast, hideToast } = useToast();
   
   // WebSocket connection for live streaming
-  const { isConnected, connect: wsConnect, send: wsSend, error: wsError } = useWebSocket({
+  const { isConnected, connect: wsConnect, disconnect: wsDisconnect, send: wsSend, error: wsError } = useWebSocket({
     url: "/ws/text-to-text/",
     onMessage: (data) => {
       if (data.type === 'start') {
@@ -251,6 +251,25 @@ export default function LiveTextSessionPage() {
     }
   };
 
+  const handleRetryConnection = async () => {
+    try {
+      displayToast("Retrying WebSocket connection...");
+      // Disconnect if connected
+      if (isConnected) {
+        wsDisconnect();
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      // Reset connection state
+      setHasAttemptedConnect(false);
+      // Connect again
+      setHasAttemptedConnect(true);
+      wsConnect();
+    } catch (error) {
+      console.error("Retry connection error:", error);
+      displayToast("Failed to retry connection");
+    }
+  };
+
   if (authLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -291,6 +310,18 @@ export default function LiveTextSessionPage() {
                 <span className="text-muted-foreground">Standard</span>
               )}
             </div>
+            {useLiveMode && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleRetryConnection}
+                disabled={isLoading || isStreaming}
+                className="gap-2"
+              >
+                <RefreshCw className={`h-4 w-4 ${isLoading || isStreaming ? "animate-spin" : ""}`} />
+                Retry Connection
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"

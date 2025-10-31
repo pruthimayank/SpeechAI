@@ -7,6 +7,7 @@ from customClient.serializers import ClientSerializer
 from authentication.models import CustomSession
 from django.utils import timezone
 from datetime import datetime
+from modules.views import _cleanup_old_history
 
 class PlanAPI(APIView):
     def get(self, request, pk=None):
@@ -238,3 +239,78 @@ class AdminRevokeSessionAPI(APIView):
             }, status=200)
         except CustomSession.DoesNotExist:
             return Response({"error": "Session not found"}, status=404)
+
+
+# ========== ADMIN CLIENT USAGE APIs ==========
+
+class AdminClientUsageAPI(APIView):
+    """Admin can view a client's usage history (last 15 days)"""
+    def get(self, request, client_id):
+        if not getattr(request, 'admin', None):
+            return Response({"error": "Unauthorized"}, status=403)
+        
+        try:
+            client = CustomClient.objects.get(id=client_id)
+        except CustomClient.DoesNotExist:
+            return Response({"error": "Client not found"}, status=404)
+        
+        usage = client.usage or {}
+        today = datetime.utcnow().strftime('%Y-%m-%d')
+        
+        # Initialize history structure if needed
+        if 'history' not in usage:
+            usage['history'] = {}
+        
+        history = usage.get('history', {})
+        
+        # Ensure today's entry exists
+        if today not in history:
+            history[today] = {}
+            usage['history'] = history
+            usage['last_reset'] = today
+            client.usage = usage
+            client.save(update_fields=['usage'])
+        
+        # Sync modules with today's history for backward compatibility
+        if 'modules' not in usage:
+            usage['modules'] = {}
+        
+        modules = usage['modules']
+        today_usage = history.get(today, {})
+        for module_key, count in today_usage.items():
+            modules[module_key] = {'requests_today': count}
+        
+        usage['modules'] = modules
+        
+        # Cleanup old history (keep max 15 days)
+        _cleanup_old_history(usage)
+        
+        # Get usage history sorted by date (most recent first)
+        usage_history = []
+        history_items = sorted(history.items(), key=lambda x: x[0], reverse=True)[:15]  # Max 15 days
+        for date, daily_usage in history_items:
+            total_used = sum(daily_usage.values())
+            usage_history.append({
+                'date': date,
+                'total_used': total_used,
+                'per_module': daily_usage
+            })
+        
+        # Get effective plan
+        effective_plan = client.get_effective_plan()
+        
+        return Response({
+            'client_id': client.id,
+            'client_name': client.name,
+            'client_username': client.username,
+            'client_email': client.email,
+            'plan_id': effective_plan.id if effective_plan else None,
+            'plan': effective_plan.name if effective_plan else None,
+            'limits': effective_plan.limits if effective_plan else {},
+            'modules_enabled': effective_plan.modules if effective_plan else [],
+            'usage': usage,
+            'usage_history': usage_history,  # Date-wise history (last 15 days)
+            'subscription_expires_at': client.subscription_expires_at.isoformat() if client.subscription_expires_at else None,
+            'subscription_purchased_at': client.subscription_purchased_at.isoformat() if client.subscription_purchased_at else None,
+            'is_subscription_expired': client.is_subscription_expired(),
+        }, status=200)

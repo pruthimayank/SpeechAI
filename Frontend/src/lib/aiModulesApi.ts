@@ -199,6 +199,48 @@ export async function speechToGenText(
   return response.json();
 }
 
+// ==================== SPEECH TO SPEECH ====================
+
+export interface SpeechToSpeechRequest {
+  voice?: string; // Optional voice parameter
+}
+
+export interface SpeechToSpeechResponse {
+  audio: string; // Base64 encoded audio with data URI
+  transcript: string;
+}
+
+/**
+ * Convert speech to text and convert back to speech with different voice (voice transformation)
+ * Backend automatically adds API key based on auth token
+ */
+export async function speechToSpeech(
+  audioFile: File,
+  voice?: string
+): Promise<SpeechToSpeechResponse> {
+  const formData = new FormData();
+  formData.append("audio", audioFile);
+  if (voice) {
+    formData.append("voice", voice);
+  }
+  
+  const response = await fetch(
+    `${API_BASE_URL}/api/modules/prompt/speech-to-speech/`,
+    {
+      method: "POST",
+      headers: getAuthHeadersForUpload(),
+      body: formData,
+    }
+  );
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.error || "Speech-to-speech conversion failed");
+  }
+
+  return response.json();
+}
+
 // ==================== SPEECH TO GENERATED SPEECH ====================
 
 export interface SpeechToGenSpeechRequest {

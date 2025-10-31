@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Mic, Play, Pause, Volume2, Wifi, WifiOff, MessageSquare, User, Bot, Trash2 } from "lucide-react";
+import { Loader2, Mic, Play, Pause, Volume2, Wifi, WifiOff, MessageSquare, User, Bot, Trash2, RefreshCw } from "lucide-react";
 import { Toast, useToast } from "@/components/ui/toast";
 import { useClientAuth } from "@/hooks/useClientAuth";
 import { useWebSocket } from "@/hooks/useWebSocket";
@@ -44,7 +44,7 @@ export default function LiveVoiceSessionPage() {
   const { show: showToast, message: toastMessage, showToast: displayToast, hideToast } = useToast();
   
   // WebSocket connection for live speech-to-speech
-  const { isConnected, connect: wsConnect, send: wsSend } = useWebSocket({
+  const { isConnected, connect: wsConnect, disconnect: wsDisconnect, send: wsSend } = useWebSocket({
     url: "/ws/speech-to-speech/",
     onMessage: (data) => {
       if (data.type === 'start') {
@@ -122,8 +122,13 @@ export default function LiveVoiceSessionPage() {
   // Connect WebSocket when live mode is enabled
   useEffect(() => {
     if (useLiveMode && !isConnected && !hasAttemptedConnect) {
-      setHasAttemptedConnect(true);
-      wsConnect();
+      // Small delay
+      const timeout = setTimeout(() => {
+        setHasAttemptedConnect(true);
+        wsConnect();
+      }, 1000);
+      
+      return () => clearTimeout(timeout);
     }
   }, [useLiveMode, isConnected, wsConnect, hasAttemptedConnect]);
 
@@ -141,6 +146,25 @@ export default function LiveVoiceSessionPage() {
 
   const clearConversation = () => {
     setConversationMessages([]);
+  };
+
+  const handleRetryConnection = async () => {
+    try {
+      displayToast("Retrying WebSocket connection...");
+      // Disconnect if connected
+      if (isConnected) {
+        wsDisconnect();
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      // Reset connection state
+      setHasAttemptedConnect(false);
+      // Connect again
+      setHasAttemptedConnect(true);
+      wsConnect();
+    } catch (error) {
+      console.error("Retry connection error:", error);
+      displayToast("Failed to retry connection");
+    }
   };
 
   const startRecording = async () => {
@@ -170,6 +194,20 @@ export default function LiveVoiceSessionPage() {
     } catch (error) {
       console.error("Error starting recording:", error);
       displayToast("Failed to start recording. Please check microphone permissions.");
+      // Cleanup on error
+      if (recordingIntervalRef.current) {
+        clearInterval(recordingIntervalRef.current);
+        recordingIntervalRef.current = null;
+      }
+      if (mediaRecorderRef.current) {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch (e) {
+          // Ignore errors during cleanup
+        }
+        mediaRecorderRef.current = null;
+      }
+      setIsRecording(false);
     }
   };
 
@@ -311,14 +349,26 @@ export default function LiveVoiceSessionPage() {
               ) : (
                 <span className="text-muted-foreground text-sm">Standard Mode</span>
               )}
+              {useLiveMode && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleRetryConnection}
+                  disabled={isProcessing}
+                  className="gap-2"
+                >
+                  <RefreshCw className={`h-4 w-4 ${isProcessing ? "animate-spin" : ""}`} />
+                  Retry Connection
+                </Button>
+              )}
               {conversationMessages.length > 0 && (
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={clearConversation}
-                  className="ml-2"
+                  className="gap-2"
                 >
-                  <Trash2 className="h-4 w-4 mr-2" />
+                  <Trash2 className="h-4 w-4" />
                   Clear
                 </Button>
               )}

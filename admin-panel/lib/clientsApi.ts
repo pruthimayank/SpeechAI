@@ -155,3 +155,21 @@ export async function deleteClient(id: number): Promise<void> {
   }
 }
 
+/**
+ * Get client usage history (admin only)
+ * GET /api/admin/clients/<client_id>/usage/
+ */
+export async function getClientUsage(clientId: number): Promise<any> {
+  const response = await fetch(`${API_BASE_URL}/api/admin/clients/${clientId}/usage/`, {
+    method: "GET",
+    headers: getAuthHeaders(),
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.error || "Failed to fetch client usage");
+  }
+
+  return response.json();
+}
+

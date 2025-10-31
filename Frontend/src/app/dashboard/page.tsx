@@ -133,47 +133,28 @@ export default function DashboardPage() {
     }).filter(m => m.limit > 0);
   };
 
-  // Helper: Generate all 24 hours for a day as ["00", "01", ..., "23"]
-  function getAllHourLabels() {
-    return Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
-  }
-
-  // Process the usageData to extract hourly usage for the most recent day (preferably today)
-  // If unavailable, builds a fallback single day with zeros and totalUsed in the current hour.
-  const getUsageHourlyHistoryForLineChart = () => {
-    let hourlyData: Array<{ hour: string; total_used: number; [key: string]: any }> = [];
-    const hourLabels = getAllHourLabels();
-
-    // Try to use usageData?.usage_hourly if available and pick the latest date
-    let hourlyObj: Record<string, any> | undefined = usageData?.usage_hourly;
-
-    let dateLabel: string | undefined;
-    let hoursObj: Record<string, any> | undefined;
-
-    if (hourlyObj && typeof hourlyObj === "object" && Object.keys(hourlyObj).length > 0) {
-      // Pick the most recent date (should match today, but fallback to last available)
-      const allDates = Object.keys(hourlyObj).sort((a, b) => b.localeCompare(a));
-      dateLabel = allDates[0];
-      hoursObj = hourlyObj[dateLabel] as Record<string, any>;
+  // Get usage history for line chart (last 15 days)
+  const getUsageHistoryForLineChart = () => {
+    const usageHistory = usageData?.usage_history || [];
+    
+    if (usageHistory.length === 0) {
+      // Fallback: show today only with current usage
+      const today = new Date().toISOString().slice(0, 10);
+      return [{
+        date: today,
+        total_used: totalUsed
+      }];
     }
-
-    // Build the hourly array: [{ hour: "00", total_used: ... }]
-    if (hoursObj) {
-      hourlyData = hourLabels.map((h) => ({
-        hour: h,
-        total_used: Number(hoursObj[h] ?? 0)
+    
+    // Sort by date (most recent first) and take last 15 days
+    return usageHistory
+      .sort((a: any, b: any) => b.date.localeCompare(a.date))
+      .slice(0, 15)
+      .reverse() // Reverse to show oldest to newest
+      .map((item: any) => ({
+        date: new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        total_used: item.total_used || 0
       }));
-    } else {
-      // Fallback: single pseudo-day with zeros except for current hour
-      const now = new Date();
-      const currentHour = String(now.getHours()).padStart(2, "0");
-      hourlyData = hourLabels.map((h) => ({
-        hour: h,
-        total_used: h === currentHour ? totalUsed : 0
-      }));
-      dateLabel = now.toISOString().slice(0, 10);
-    }
-    return { dateLabel, data: hourlyData };
   };
 
 
@@ -208,8 +189,8 @@ export default function DashboardPage() {
     successRate: 85,
   };
 
-  // ---- HOURLY chart data:
-  const { dateLabel: usageChartDate, data: hourlyChartData } = getUsageHourlyHistoryForLineChart();
+  // ---- Usage history chart data (last 15 days):
+  const usageHistoryData = getUsageHistoryForLineChart();
 
   return (
     <DashboardLayout user={authUser}>
@@ -326,77 +307,40 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Hourly Usage Line Chart Section (rewritten) */}
+        {/* Usage History Line Chart Section (last 15 days) */}
         <div className="w-full">
           <Card>
             <CardHeader>
-              <CardTitle>Usage by Hour</CardTitle>
+              <CardTitle>Usage Over Time</CardTitle>
               <CardDescription>
-                Requests per hour {usageChartDate ? `for ${usageChartDate}` : ""}
+                Daily usage history (last 15 days)
               </CardDescription>
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={340}>
-                {/* Show line attached to dot with dotted lines from both axes */}
                 <LineChart
-                  data={hourlyChartData}
+                  data={usageHistoryData}
                   margin={{ top: 16, right: 16, left: 0, bottom: 16 }}
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke={chartColors.border} opacity={0.3} />
                   <XAxis
-                    dataKey="hour"
-                    tickFormatter={(h: string) => (typeof h === "string" ? `${h}:00` : h)}
-                    interval={2}
+                    dataKey="date"
+                    type="category"
                   />
-                  <YAxis allowDecimals={false} />
+                  <YAxis allowDecimals={false} type="number" />
                   <Legend />
                   <Line
                     type="monotone"
                     dataKey="total_used"
                     name="Total Used"
                     stroke={chartColors.primary}
-                    strokeWidth={5}
-                    dot={
-                      // Custom dot to draw lines from axes to the dot
-                      (props) => {
-                        const { cx, cy, value, index } = props;
-                        return (
-                          <>
-                            {/* Dotted line from X axis to dot */}
-                            <line
-                              x1={cx}
-                              x2={cx}
-                              y1={cy}
-                              y2={280} // Fixed chart height, bottom edge
-                              stroke="#8884d8"
-                              strokeDasharray="3 3"
-                              strokeWidth={1}
-                              opacity={0.65}
-                            />
-                            {/* Dotted line from Y axis to dot */}
-                            <line
-                              x1={60} // Default Y axis position
-                              x2={cx}
-                              y1={cy}
-                              y2={cy}
-                              stroke="#8884d8"
-                              strokeDasharray="3 3"
-                              strokeWidth={1}
-                              opacity={0.65}
-                            />
-                            {/* Dot itself */}
-                            <circle
-                              cx={cx}
-                              cy={cy}
-                              r={6}
-                              fill={chartColors.primary}
-                              stroke="white"
-                              strokeWidth={2}
-                            />
-                          </>
-                        );
-                      }
-                    }
+                    strokeWidth={2}
+                    dot={{
+                      r: 4,
+                      fill: chartColors.primary,
+                      stroke: "white",
+                      strokeWidth: 2
+                    }}
                   />
                 </LineChart>
               </ResponsiveContainer>

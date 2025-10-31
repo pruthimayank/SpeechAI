@@ -196,7 +196,7 @@ class ClientSignupAPI(APIView):
             )
             client.generate_api_key()
             # Initialize daily usage tracking on signup
-            client.usage = { 'last_reset': datetime.utcnow().strftime('%Y-%m-%d'), 'modules': {} }
+            client.usage = { 'last_reset': datetime.utcnow().strftime('%Y-%m-%d'), 'modules': {}, 'history': {} }
             
             # Set subscription expiry: Free plan never expires, paid plans expire in 30 days
             if plan:

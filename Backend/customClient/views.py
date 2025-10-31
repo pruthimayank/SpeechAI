@@ -62,7 +62,7 @@ class ClientAPI(APIView):
             )
             client.generate_api_key()
             # Initialize daily usage tracking on create
-            client.usage = { 'last_reset': datetime.utcnow().strftime('%Y-%m-%d'), 'modules': {} }
+            client.usage = { 'last_reset': datetime.utcnow().strftime('%Y-%m-%d'), 'modules': {}, 'history': {} }
             
             # Set subscription expiry: Free plan never expires, paid plans expire in 30 days
             if plan:
@@ -172,10 +172,46 @@ class GetUsageAPI(APIView):
         
         usage = client.usage or {}
         today = datetime.utcnow().strftime('%Y-%m-%d')
-        if usage.get('last_reset') != today:
-            usage = { 'last_reset': today, 'modules': {} }
+        
+        # Initialize history structure if needed
+        if 'history' not in usage:
+            usage['history'] = {}
+        
+        history = usage.get('history', {})
+        
+        # Ensure today's entry exists
+        if today not in history:
+            history[today] = {}
+            usage['history'] = history
+            usage['last_reset'] = today
             client.usage = usage
             client.save(update_fields=['usage'])
+        
+        # Sync modules with today's history for backward compatibility
+        if 'modules' not in usage:
+            usage['modules'] = {}
+        
+        modules = usage['modules']
+        today_usage = history.get(today, {})
+        for module_key, count in today_usage.items():
+            modules[module_key] = {'requests_today': count}
+        
+        usage['modules'] = modules
+        
+        # Cleanup old history (keep max 15 days)
+        from modules.views import _cleanup_old_history
+        _cleanup_old_history(usage)
+        
+        # Get usage history sorted by date (most recent first)
+        usage_history = []
+        history_items = sorted(history.items(), key=lambda x: x[0], reverse=True)[:15]  # Max 15 days
+        for date, daily_usage in history_items:
+            total_used = sum(daily_usage.values())
+            usage_history.append({
+                'date': date,
+                'total_used': total_used,
+                'per_module': daily_usage
+            })
 
         return Response({
             'plan_id': effective_plan.id if effective_plan else None,
@@ -183,6 +219,7 @@ class GetUsageAPI(APIView):
             'limits': effective_plan.limits if effective_plan else {},
             'modules_enabled': effective_plan.modules if effective_plan else [],
             'usage': usage,
+            'usage_history': usage_history,  # New: date-wise history (last 15 days)
             'subscription_expires_at': client.subscription_expires_at.isoformat() if client.subscription_expires_at else None,
             'subscription_purchased_at': client.subscription_purchased_at.isoformat() if client.subscription_purchased_at else None,
             'is_subscription_expired': client.is_subscription_expired(),
