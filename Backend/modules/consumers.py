@@ -199,6 +199,13 @@ class TextToTextConsumer(AsyncWebsocketConsumer):
 
             # Enforce usage limits using the imported function
             try:
+                if not hasattr(self, 'client') or not self.client:
+                    await self.send(text_data=json.dumps({
+                        'type': 'error',
+                        'message': 'Client not authenticated'
+                    }))
+                    return
+                    
                 await database_sync_to_async(enforce_and_increment_usage)(
                     self.client, MODULE_KEYS['text-to-text'], increment_by=2
                 )
@@ -364,6 +371,10 @@ class SpeechToSpeechConsumer(AsyncWebsocketConsumer):
     async def process_speech_to_gen_speech(self, audio_base64, system_role, messages=None, voice=None):
         """Process speech-to-generated-speech using function from views.py"""
         try:
+            # Validate client is available
+            if not hasattr(self, 'client') or not self.client:
+                raise Exception('Client not authenticated')
+                
             import asyncio
             audio_bytes = base64.b64decode(audio_base64)
             audio_file = io.BytesIO(audio_bytes)
@@ -388,6 +399,14 @@ class SpeechToSpeechConsumer(AsyncWebsocketConsumer):
 
     async def receive(self, text_data):
         try:
+            # Validate client is set before processing
+            if not hasattr(self, 'client') or not self.client:
+                await self.send(text_data=json.dumps({
+                    'type': 'error',
+                    'message': 'Client not authenticated'
+                }))
+                return
+            
             data = json.loads(text_data)
 
             # Handle ping/pong for keepalive
@@ -414,6 +433,14 @@ class SpeechToSpeechConsumer(AsyncWebsocketConsumer):
                     await self.send(text_data=json.dumps({
                         'type': 'error',
                         'message': 'system_role is required'
+                    }))
+                    return
+
+                # Validate client before processing
+                if not hasattr(self, 'client') or not self.client:
+                    await self.send(text_data=json.dumps({
+                        'type': 'error',
+                        'message': 'Client not authenticated'
                     }))
                     return
 

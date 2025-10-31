@@ -11,7 +11,6 @@ import { Toast, useToast } from "@/components/ui/toast";
 import { useClientAuth } from "@/hooks/useClientAuth";
 import { useWebSocket } from "@/hooks/useWebSocket";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Console } from "console";
 
 interface VoiceMessage {
   id: string;
@@ -128,6 +127,8 @@ export default function LiveVoiceSessionPage() {
         setHasAttemptedConnect(true);
         wsConnect();
       }, 1000);
+      
+      return () => clearTimeout(timeout);
     }
   }, [useLiveMode, isConnected, wsConnect, hasAttemptedConnect]);
 
@@ -193,6 +194,20 @@ export default function LiveVoiceSessionPage() {
     } catch (error) {
       console.error("Error starting recording:", error);
       displayToast("Failed to start recording. Please check microphone permissions.");
+      // Cleanup on error
+      if (recordingIntervalRef.current) {
+        clearInterval(recordingIntervalRef.current);
+        recordingIntervalRef.current = null;
+      }
+      if (mediaRecorderRef.current) {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch (e) {
+          // Ignore errors during cleanup
+        }
+        mediaRecorderRef.current = null;
+      }
+      setIsRecording(false);
     }
   };
 
