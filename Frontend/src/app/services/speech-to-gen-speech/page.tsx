@@ -19,7 +19,7 @@ export default function SpeechToGenSpeechPage() {
   const [sourceAudioUrl, setSourceAudioUrl] = useState<string>("");
   const [role, setRole] = useState("general");
   const [language, setLanguage] = useState("english");
-  const [voice, setVoice] = useState(DEFAULT_VOICE);
+  const [voice, setVoice] = useState<string>(DEFAULT_VOICE);
   const [generatedText, setGeneratedText] = useState("");
   const [audioUrl, setAudioUrl] = useState("");
   const [isLoading, setIsLoading] = useState(false);

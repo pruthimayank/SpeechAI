@@ -83,9 +83,8 @@ const navigation = [
     icon: Phone,
     requiresAuth: true,
     children: [
-      { name: "Create Agent", href: "/phone/create-agent", icon: PhoneCall, requiresAuth: true },
+      { name: "Dashboard", href: "/phone/dashboard", icon: LayoutDashboard, requiresAuth: true },
       { name: "Call History", href: "/phone/call-history", icon: History, requiresAuth: true },
-      { name: "Appointments", href: "/phone/appointments", icon: Calendar, requiresAuth: true },
     ],
   },
   { name: "API Key", href: "/api-key", icon: Key, requiresAuth: true },
