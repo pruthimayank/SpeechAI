@@ -121,21 +121,23 @@ export async function getPurchaseRequests(): Promise<any> {
 }
 
 /**
- * Renew current subscription (extend by 30 days)
- * POST /api/client/renew-subscription/
+ * Renew subscription - redirects to purchase plan with current plan
+ * This is handled by calling purchasePlan with the current plan ID
  */
-export async function renewSubscription(): Promise<any> {
-  const response = await fetch(`${API_BASE_URL}/api/client/renew-subscription/`, {
-    method: "POST",
-    headers: getAuthHeaders(),
-  });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || "Failed to renew subscription");
-  }
-
-  return response.json();
+export async function renewSubscription(planId: number, billingDetails?: {
+  billing_name: string;
+  billing_email: string;
+  billing_address: string;
+  billing_city: string;
+  billing_state: string;
+  billing_zip: string;
+  billing_country: string;
+  payment_method: string;
+  payment_reference?: string;
+  additional_notes?: string;
+}): Promise<any> {
+  // Renewal is treated as purchasing the same plan again
+  return purchasePlan(planId, billingDetails);
 }
 
 /**

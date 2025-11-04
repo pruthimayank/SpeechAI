@@ -76,17 +76,12 @@ export default function BillingPage() {
     }
   };
 
-  const handleRenewSubscription = async () => {
-    if (processing) return;
-    try {
-      setProcessing(true);
-      const result = await renewSubscription();
-      displayToast(result.message || "Subscription renewed successfully!");
-      setTimeout(() => window.location.reload(), 1500);
-    } catch (err: any) {
-      displayToast(err.message || "Failed to renew subscription");
-    } finally {
-      setProcessing(false);
+  const handleRenewSubscription = () => {
+    // Redirect to purchase plan page with current plan ID (renewal = purchase same plan)
+    if (clientSubscription && clientSubscription.id) {
+      router.push(`/billing/purchase?planId=${clientSubscription.id}`);
+    } else {
+      displayToast("Unable to find current plan for renewal");
     }
   };
 

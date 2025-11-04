@@ -6,7 +6,7 @@ from customClient.models import SubscriptionPurchase, CustomClient
 from customClient.serializers import ClientSerializer
 from authentication.models import CustomSession
 from django.utils import timezone
-from datetime import datetime
+from datetime import datetime, timedelta
 from modules.views import _cleanup_old_history
 
 class PlanAPI(APIView):
@@ -86,6 +86,10 @@ class AdminPurchaseManagementAPI(APIView):
                     "plan_id": p.plan.id if p.plan else None,
                     "plan_price": str(p.plan.price) if p.plan else None,
                     "status": p.status,
+                    "is_renewal": p.client.subscription_plan and p.plan and p.client.subscription_plan.id == p.plan.id,  # True if renewing same plan
+                    "current_plan_id": p.client.subscription_plan.id if p.client.subscription_plan else None,
+                    "current_plan_name": p.client.subscription_plan.name if p.client.subscription_plan else None,
+                    "current_expires_at": p.client.subscription_expires_at.isoformat() if p.client.subscription_expires_at else None,
                     "billing_name": p.billing_name,
                     "billing_email": p.billing_email,
                     "billing_address": p.billing_address,
@@ -129,9 +133,23 @@ class AdminApprovePurchaseAPI(APIView):
         purchase.admin_notes = admin_notes
         purchase.save()
         
-        # Switch client to the plan
+        # Switch client to the plan (handles both new purchases and renewals)
         if purchase.plan:
-            purchase.client._switch_to_plan(purchase.plan, auto_switch=False)
+            client = purchase.client
+            current_plan = client.subscription_plan
+            
+            # If renewing the same plan, extend expiry instead of resetting
+            if current_plan and current_plan.id == purchase.plan.id:
+                # Renewal: extend expiry date
+                if client.subscription_expires_at:
+                    client.subscription_expires_at = client.subscription_expires_at + timedelta(days=30)
+                else:
+                    client.subscription_expires_at = datetime.utcnow() + timedelta(days=30)
+                client.subscription_purchased_at = datetime.utcnow()
+                client.save()
+            else:
+                # New purchase: switch to plan (resets expiry)
+                purchase.client._switch_to_plan(purchase.plan, auto_switch=False)
         
         return Response({
             "message": "Purchase approved successfully",

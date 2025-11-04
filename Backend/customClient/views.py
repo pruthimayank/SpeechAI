@@ -274,12 +274,23 @@ class PurchasePlanAPI(APIView):
         if not plan.active:
             return Response({"error": "This plan is not active"}, status=400)
         
-        # Check if already on this plan
+        # Allow purchasing the same plan (for renewals)
+        # If already on this plan and not expired, check for pending renewal
         if client.subscription_plan and client.subscription_plan.id == plan.id:
-            return Response({
-                "message": "You are already subscribed to this plan",
-                "client": ClientSerializer(client).data,
-            }, status=200)
+            # Check if there's already a pending purchase for this plan (renewal)
+            existing_pending = SubscriptionPurchase.objects.filter(
+                client=client,
+                plan=plan,
+                status='pending'
+            ).first()
+            
+            if existing_pending:
+                return Response({
+                    "message": "You already have a pending renewal request for this plan",
+                    "purchase_id": existing_pending.id,
+                    "status": "pending"
+                }, status=200)
+            # Otherwise, continue to create renewal purchase request
         
         # Free plan can be switched directly without approval
         if plan.name.lower() == 'free':
@@ -409,29 +420,6 @@ class GetSubscriptionHistoryAPI(APIView):
         }, status=200)
 
 
-class RenewSubscriptionAPI(APIView):
-    """Renew/extend current subscription"""
-    def post(self, request):
-        client = getattr(request, 'client', None)
-        if not client:
-            return Response({"error": "Unauthorized"}, status=403)
-        
-        if not client.subscription_plan:
-            return Response({"error": "No active subscription to renew"}, status=400)
-        
-        # Extend by 30 days (or use current expiry + 30 if exists)
-        if client.subscription_expires_at:
-            client.subscription_expires_at = client.subscription_expires_at + timedelta(days=30)
-        else:
-            client.subscription_expires_at = datetime.utcnow() + timedelta(days=30)
-        
-        client.subscription_purchased_at = datetime.utcnow()
-        client.save()
-        
-        return Response({
-            "message": f"Subscription renewed. New expiry: {client.subscription_expires_at.isoformat()}",
-            "expires_at": client.subscription_expires_at.isoformat(),
-        }, status=200)
 
 
 class CancelSubscriptionAPI(APIView):
