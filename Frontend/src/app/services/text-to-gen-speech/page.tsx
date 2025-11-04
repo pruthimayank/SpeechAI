@@ -26,7 +26,7 @@ export default function TextToGenSpeechPage() {
   const [inputText, setInputText] = useState("");
   const [role, setRole] = useState("general");
   const [language, setLanguage] = useState("english");
-  const [voice, setVoice] = useState(DEFAULT_VOICE);
+  const [voice, setVoice] = useState<string>(DEFAULT_VOICE);
   const [isLoading, setIsLoading] = useState(false);
   const [playingMessageId, setPlayingMessageId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
