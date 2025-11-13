@@ -1,1 +1,9 @@
 # SpeechAI
+
+.env file inside Backend folder:
+
+GROQ_API_KEY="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"
+SUPERADMIN_USERNAME=superadmin
+SUPERADMIN_PASSWORD=123456
+SUPERADMIN_EMAIL=superadmin@gmail.com
+BOLNA_API_KEY=bn-51da13370eef4f7fa04314041e837b4b
