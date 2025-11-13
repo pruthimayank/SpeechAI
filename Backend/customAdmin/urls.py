@@ -6,7 +6,9 @@ from .views import (
     AdminDeclinePurchaseAPI,
     AdminSessionsAPI,
     AdminRevokeSessionAPI,
-    AdminClientUsageAPI
+    AdminClientUsageAPI,
+    AdminBolnaAgentAssignmentAPI,
+    AdminAvailableBolnaAgentsAPI
 )
 
 urlpatterns = [
@@ -21,4 +23,9 @@ urlpatterns = [
     path('sessions/<int:session_id>/revoke/', AdminRevokeSessionAPI.as_view(), name='admin-revoke-session'),
     # Client usage
     path('clients/<int:client_id>/usage/', AdminClientUsageAPI.as_view(), name='admin-client-usage'),
+    # Bolna Agent Assignments
+    path('bolna-assignments/', AdminBolnaAgentAssignmentAPI.as_view(), name='admin-bolna-assignments'),
+    path('bolna-assignments/client/<int:client_id>/', AdminBolnaAgentAssignmentAPI.as_view(), name='admin-client-bolna-assignments'),
+    path('bolna-assignments/<int:assignment_id>/', AdminBolnaAgentAssignmentAPI.as_view(), name='admin-bolna-assignment-detail'),
+    path('bolna-available-agents/', AdminAvailableBolnaAgentsAPI.as_view(), name='admin-bolna-available-agents'),
 ]

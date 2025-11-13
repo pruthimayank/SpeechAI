@@ -459,3 +459,345 @@ class CancelSubscriptionAPI(APIView):
             "message": "Subscription cancelled. Switched to Free plan.",
             "client": ClientSerializer(client).data,
         }, status=200)
+
+
+# ============ BOLNA AI INTEGRATION ============
+
+class BolnaAgentListView(APIView):
+    """Get all Bolna agents for the authenticated client"""
+    
+    def get(self, request):
+        client = getattr(request, 'client', None)
+        if not client:
+            return Response({"error": "Unauthorized"}, status=403)
+        
+        try:
+            from services.bolna_service import get_bolna_service
+            from .models import ClientBolnaAgent
+            
+            # Get client's agent IDs from mapping table
+            client_agent_mappings = ClientBolnaAgent.objects.filter(
+                client=client,
+                is_active=True
+            )
+            user_agent_ids = list(client_agent_mappings.values_list('bolna_agent_id', flat=True))
+            
+            if not user_agent_ids:
+                return Response({
+                    "agents": [],
+                    "message": "No agents linked to this user"
+                }, status=200)
+            
+            # Fetch all agents from Bolna API
+            bolna_service = get_bolna_service()
+            all_agents = bolna_service.list_agents()
+            
+            # Filter to user's agents only
+            user_agents = [
+                agent for agent in all_agents
+                if agent.get('id') in user_agent_ids
+            ]
+            
+            # Enrich with stats
+            for agent in user_agents:
+                agent_id = agent.get('id')
+                try:
+                    executions_data = bolna_service.get_agent_executions(agent_id, limit=100)
+                    executions = executions_data.get('executions', [])
+                    agent['stats'] = bolna_service.calculate_agent_stats(agent_id, executions)
+                except Exception as e:
+                    print(f"Error fetching stats for agent {agent_id}: {e}")
+                    agent['stats'] = {}
+            
+            return Response({
+                "agents": user_agents
+            }, status=200)
+            
+        except Exception as e:
+            return Response({
+                "error": str(e)
+            }, status=500)
+
+
+class BolnaAgentDetailView(APIView):
+    """Get specific Bolna agent details"""
+    
+    def get(self, request, agent_id):
+        client = getattr(request, 'client', None)
+        if not client:
+            return Response({"error": "Unauthorized"}, status=403)
+        
+        try:
+            from services.bolna_service import get_bolna_service
+            from .models import ClientBolnaAgent
+            
+            # Verify client owns this agent
+            if not ClientBolnaAgent.objects.filter(
+                client=client,
+                bolna_agent_id=agent_id,
+                is_active=True
+            ).exists():
+                return Response({
+                    "error": "Agent not found or access denied"
+                }, status=404)
+            
+            # Fetch agent details from Bolna API
+            bolna_service = get_bolna_service()
+            agent = bolna_service.get_agent(agent_id)
+            
+            # Add stats
+            try:
+                executions_data = bolna_service.get_agent_executions(agent_id, limit=100)
+                executions = executions_data.get('executions', [])
+                agent['stats'] = bolna_service.calculate_agent_stats(agent_id, executions)
+            except:
+                agent['stats'] = {}
+            
+            return Response({
+                "agent": agent
+            }, status=200)
+            
+        except Exception as e:
+            return Response({
+                "error": str(e)
+            }, status=500)
+
+
+class BolnaDashboardStatsView(APIView):
+    """Get aggregated dashboard statistics for client's Bolna agents"""
+    
+    def get(self, request):
+        client = getattr(request, 'client', None)
+        if not client:
+            return Response({"error": "Unauthorized"}, status=403)
+        
+        try:
+            from services.bolna_service import get_bolna_service
+            from .models import ClientBolnaAgent
+            
+            # Get client's agent IDs
+            user_agent_ids = list(
+                ClientBolnaAgent.objects.filter(
+                    client=client,
+                    is_active=True
+                ).values_list('bolna_agent_id', flat=True)
+            )
+            
+            # Calculate dashboard stats
+            bolna_service = get_bolna_service()
+            stats = bolna_service.get_dashboard_stats(user_agent_ids)
+            
+            return Response(stats, status=200)
+            
+        except Exception as e:
+            return Response({
+                "error": str(e)
+            }, status=500)
+
+
+class BolnaAgentExecutionsView(APIView):
+    """Get executions for a specific agent"""
+    
+    def get(self, request, agent_id):
+        client = getattr(request, 'client', None)
+        if not client:
+            return Response({"error": "Unauthorized"}, status=403)
+        
+        try:
+            from services.bolna_service import get_bolna_service
+            from .models import ClientBolnaAgent
+            
+            # Verify client owns this agent
+            if not ClientBolnaAgent.objects.filter(
+                client=client,
+                bolna_agent_id=agent_id,
+                is_active=True
+            ).exists():
+                return Response({
+                    "error": "Agent not found or access denied"
+                }, status=404)
+            
+            # Get query parameters
+            limit = int(request.GET.get('limit', 100))
+            offset = int(request.GET.get('offset', 0))
+            start_date = request.GET.get('start_date')
+            end_date = request.GET.get('end_date')
+            
+            # Fetch executions from Bolna API
+            bolna_service = get_bolna_service()
+            data = bolna_service.get_agent_executions(
+                agent_id=agent_id,
+                limit=limit,
+                offset=offset,
+                start_date=start_date,
+                end_date=end_date
+            )
+            
+            return Response(data, status=200)
+            
+        except Exception as e:
+            return Response({
+                "error": str(e)
+            }, status=500)
+
+
+class BolnaAllExecutionsView(APIView):
+    """Get all executions across client's agents"""
+    
+    def get(self, request):
+        client = getattr(request, 'client', None)
+        if not client:
+            return Response({"error": "Unauthorized"}, status=403)
+        
+        try:
+            from services.bolna_service import get_bolna_service
+            from .models import ClientBolnaAgent
+            
+            # Get client's agent IDs
+            user_agent_ids = list(
+                ClientBolnaAgent.objects.filter(
+                    client=client,
+                    is_active=True
+                ).values_list('bolna_agent_id', flat=True)
+            )
+            
+            if not user_agent_ids:
+                return Response({
+                    "executions": [],
+                    "total": 0,
+                    "limit": 100,
+                    "offset": 0
+                }, status=200)
+            
+            # Get query parameters
+            limit = int(request.GET.get('limit', 100))
+            offset = int(request.GET.get('offset', 0))
+            start_date = request.GET.get('start_date')
+            end_date = request.GET.get('end_date')
+            
+            # Fetch all executions from Bolna API
+            bolna_service = get_bolna_service()
+            data = bolna_service.get_all_agent_executions(
+                limit=limit * 10,  # Fetch more since we'll filter
+                offset=offset,
+                start_date=start_date,
+                end_date=end_date
+            )
+            
+            # Filter to user's agents only
+            all_executions = data.get('executions', [])
+            user_executions = [
+                exec for exec in all_executions
+                if exec.get('agent_id') in user_agent_ids
+            ]
+            
+            # Apply limit after filtering
+            user_executions = user_executions[offset:offset + limit]
+            
+            return Response({
+                "executions": user_executions,
+                "total": len(user_executions),
+                "limit": limit,
+                "offset": offset
+            }, status=200)
+            
+        except Exception as e:
+            return Response({
+                "error": str(e)
+            }, status=500)
+
+
+class BolnaKnowledgeBasesView(APIView):
+    """Get all Bolna knowledge bases"""
+    
+    def get(self, request):
+        client = getattr(request, 'client', None)
+        if not client:
+            return Response({"error": "Unauthorized"}, status=403)
+        
+        try:
+            from services.bolna_service import get_bolna_service
+            
+            bolna_service = get_bolna_service()
+            knowledge_bases = bolna_service.list_knowledge_bases()
+            
+            return Response({
+                "knowledge_bases": knowledge_bases
+            }, status=200)
+            
+        except Exception as e:
+            return Response({
+                "error": str(e)
+            }, status=500)
+
+
+class BolnaKnowledgeBaseDetailView(APIView):
+    """Get specific knowledge base details"""
+    
+    def get(self, request, kb_id):
+        client = getattr(request, 'client', None)
+        if not client:
+            return Response({"error": "Unauthorized"}, status=403)
+        
+        try:
+            from services.bolna_service import get_bolna_service
+            
+            bolna_service = get_bolna_service()
+            kb = bolna_service.get_knowledge_base(kb_id)
+            
+            return Response({
+                "knowledge_base": kb
+            }, status=200)
+            
+        except Exception as e:
+            return Response({
+                "error": str(e)
+            }, status=500)
+
+
+class BolnaVoicesView(APIView):
+    """Get all available Bolna voices"""
+    
+    def get(self, request):
+        client = getattr(request, 'client', None)
+        if not client:
+            return Response({"error": "Unauthorized"}, status=403)
+        
+        try:
+            from services.bolna_service import get_bolna_service
+            
+            bolna_service = get_bolna_service()
+            voices = bolna_service.list_voices()
+            
+            return Response({
+                "voices": voices
+            }, status=200)
+            
+        except Exception as e:
+            return Response({
+                "error": str(e)
+            }, status=500)
+
+
+class BolnaUserInfoView(APIView):
+    """Get Bolna user information"""
+    
+    def get(self, request):
+        client = getattr(request, 'client', None)
+        if not client:
+            return Response({"error": "Unauthorized"}, status=403)
+        
+        try:
+            from services.bolna_service import get_bolna_service
+            
+            bolna_service = get_bolna_service()
+            user_info = bolna_service.get_user_info()
+            
+            return Response({
+                "user": user_info
+            }, status=200)
+            
+        except Exception as e:
+            return Response({
+                "error": str(e)
+            }, status=500)

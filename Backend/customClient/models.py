@@ -133,3 +133,27 @@ class SubscriptionPurchase(models.Model):
         
     def __str__(self):
         return f"{self.client.username} - {self.plan.name if self.plan else 'No Plan'} - {self.status}"
+
+
+class ClientBolnaAgent(models.Model):
+    """Links clients to their Bolna AI agents for multi-tenant isolation"""
+    client = models.ForeignKey(CustomClient, on_delete=models.CASCADE, related_name='bolna_agents')
+    bolna_agent_id = models.CharField(max_length=100, db_index=True, help_text="Bolna Agent UUID")
+    agent_name = models.CharField(max_length=255, help_text="Agent display name")
+    is_active = models.BooleanField(default=True, help_text="Whether agent is active")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    notes = models.TextField(blank=True, null=True, help_text="Optional notes about this agent")
+    
+    class Meta:
+        ordering = ['-created_at']
+        unique_together = ('client', 'bolna_agent_id')
+        verbose_name = 'Client Bolna Agent'
+        verbose_name_plural = 'Client Bolna Agents'
+        indexes = [
+            models.Index(fields=['client', 'is_active']),
+            models.Index(fields=['bolna_agent_id']),
+        ]
+    
+    def __str__(self):
+        return f"{self.client.username} - {self.agent_name}"

@@ -19,7 +19,7 @@ class TokenAuthMiddleware:
         request.client = None
         auth_header = request.headers.get('Authorization')
 
-        if auth_header and auth_header.startswith('Bearer '):
+        if auth_header and (auth_header.startswith('Bearer ') or auth_header.startswith('Token ')):
             token = auth_header.split(' ')[1]
             
             # Check Admin first

@@ -12,11 +12,13 @@ import {
   Settings,
   Shield,
   ShoppingCart,
+  Link as LinkIcon,
 } from "lucide-react";
 
 const navigation = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "Clients", href: "/clients", icon: Users },
+  { name: "Agent Assignments", href: "/agent-assignments", icon: LinkIcon },
   { name: "Plans", href: "/plans", icon: CreditCard },
   { name: "Purchases", href: "/purchases", icon: ShoppingCart },
   { name: "Active Sessions", href: "/active-sessions", icon: Activity },

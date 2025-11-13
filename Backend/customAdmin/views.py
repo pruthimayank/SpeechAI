@@ -2,7 +2,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from .models import SubscriptionPlan
 from .serializers import SubscriptionPlanSerializer
-from customClient.models import SubscriptionPurchase, CustomClient
+from customClient.models import SubscriptionPurchase, CustomClient, ClientBolnaAgent
 from customClient.serializers import ClientSerializer
 from authentication.models import CustomSession
 from django.utils import timezone
@@ -314,3 +314,192 @@ class AdminClientUsageAPI(APIView):
             'subscription_purchased_at': client.subscription_purchased_at.isoformat() if client.subscription_purchased_at else None,
             'is_subscription_expired': client.is_subscription_expired(),
         }, status=200)
+
+
+# ============ BOLNA AGENT ASSIGNMENT (ADMIN) ============
+
+class AdminBolnaAgentAssignmentAPI(APIView):
+    """Admin API to manage client-agent assignments"""
+    
+    def get(self, request, client_id=None):
+        """Get all agent assignments or assignments for a specific client"""
+        if not getattr(request, 'admin', None):
+            return Response({"error": "Unauthorized"}, status=403)
+        
+        try:
+            if client_id:
+                # Get assignments for specific client
+                client = CustomClient.objects.get(id=client_id)
+                assignments = ClientBolnaAgent.objects.filter(client=client)
+            else:
+                # Get all assignments
+                assignments = ClientBolnaAgent.objects.all().select_related('client')
+            
+            data = []
+            for assignment in assignments:
+                data.append({
+                    'id': assignment.id,
+                    'client_id': assignment.client.id,
+                    'client_name': assignment.client.name,
+                    'client_username': assignment.client.username,
+                    'client_email': assignment.client.email,
+                    'bolna_agent_id': assignment.bolna_agent_id,
+                    'agent_name': assignment.agent_name,
+                    'is_active': assignment.is_active,
+                    'created_at': assignment.created_at.isoformat(),
+                    'updated_at': assignment.updated_at.isoformat(),
+                    'notes': assignment.notes,
+                })
+            
+            return Response({'assignments': data}, status=200)
+            
+        except CustomClient.DoesNotExist:
+            return Response({"error": "Client not found"}, status=404)
+        except Exception as e:
+            return Response({"error": str(e)}, status=500)
+    
+    def post(self, request):
+        """Assign agent(s) to a client"""
+        if not getattr(request, 'admin', None):
+            return Response({"error": "Unauthorized"}, status=403)
+        
+        try:
+            client_id = request.data.get('client_id')
+            bolna_agent_id = request.data.get('bolna_agent_id')
+            agent_name = request.data.get('agent_name')
+            is_active = request.data.get('is_active', True)
+            notes = request.data.get('notes', '')
+            
+            # Validation
+            if not client_id:
+                return Response({"error": "client_id is required"}, status=400)
+            if not bolna_agent_id:
+                return Response({"error": "bolna_agent_id is required"}, status=400)
+            if not agent_name:
+                return Response({"error": "agent_name is required"}, status=400)
+            
+            # Get client
+            client = CustomClient.objects.get(id=client_id)
+            
+            # Check if assignment already exists
+            existing = ClientBolnaAgent.objects.filter(
+                client=client,
+                bolna_agent_id=bolna_agent_id
+            ).first()
+            
+            if existing:
+                return Response({
+                    "error": "This agent is already assigned to this client",
+                    "assignment_id": existing.id
+                }, status=400)
+            
+            # Create assignment
+            assignment = ClientBolnaAgent.objects.create(
+                client=client,
+                bolna_agent_id=bolna_agent_id,
+                agent_name=agent_name,
+                is_active=is_active,
+                notes=notes
+            )
+            
+            return Response({
+                'id': assignment.id,
+                'client_id': assignment.client.id,
+                'client_name': assignment.client.name,
+                'bolna_agent_id': assignment.bolna_agent_id,
+                'agent_name': assignment.agent_name,
+                'is_active': assignment.is_active,
+                'created_at': assignment.created_at.isoformat(),
+                'notes': assignment.notes,
+                'message': 'Agent successfully assigned to client'
+            }, status=201)
+            
+        except CustomClient.DoesNotExist:
+            return Response({"error": "Client not found"}, status=404)
+        except Exception as e:
+            return Response({"error": str(e)}, status=500)
+    
+    def put(self, request, assignment_id):
+        """Update an agent assignment"""
+        if not getattr(request, 'admin', None):
+            return Response({"error": "Unauthorized"}, status=403)
+        
+        try:
+            assignment = ClientBolnaAgent.objects.get(id=assignment_id)
+            
+            # Update fields
+            if 'agent_name' in request.data:
+                assignment.agent_name = request.data['agent_name']
+            if 'is_active' in request.data:
+                assignment.is_active = request.data['is_active']
+            if 'notes' in request.data:
+                assignment.notes = request.data['notes']
+            
+            assignment.save()
+            
+            return Response({
+                'id': assignment.id,
+                'client_id': assignment.client.id,
+                'bolna_agent_id': assignment.bolna_agent_id,
+                'agent_name': assignment.agent_name,
+                'is_active': assignment.is_active,
+                'notes': assignment.notes,
+                'updated_at': assignment.updated_at.isoformat(),
+                'message': 'Assignment updated successfully'
+            }, status=200)
+            
+        except ClientBolnaAgent.DoesNotExist:
+            return Response({"error": "Assignment not found"}, status=404)
+        except Exception as e:
+            return Response({"error": str(e)}, status=500)
+    
+    def delete(self, request, assignment_id):
+        """Delete an agent assignment"""
+        if not getattr(request, 'admin', None):
+            return Response({"error": "Unauthorized"}, status=403)
+        
+        try:
+            assignment = ClientBolnaAgent.objects.get(id=assignment_id)
+            assignment.delete()
+            
+            return Response({
+                'message': 'Agent assignment deleted successfully'
+            }, status=200)
+            
+        except ClientBolnaAgent.DoesNotExist:
+            return Response({"error": "Assignment not found"}, status=404)
+        except Exception as e:
+            return Response({"error": str(e)}, status=500)
+
+
+class AdminAvailableBolnaAgentsAPI(APIView):
+    """Get all available agents from Bolna API for assignment"""
+    
+    def get(self, request):
+        if not getattr(request, 'admin', None):
+            return Response({"error": "Unauthorized"}, status=403)
+        
+        try:
+            from services.bolna_service import get_bolna_service
+            
+            bolna_service = get_bolna_service()
+            agents = bolna_service.list_agents()
+            
+            # Simplify response - only return essential info
+            simplified_agents = []
+            for agent in agents:
+                simplified_agents.append({
+                    'id': agent.get('id'),
+                    'agent_name': agent.get('agent_name'),
+                    'agent_type': agent.get('agent_type', ''),
+                    'agent_status': agent.get('agent_status'),
+                })
+            
+            return Response({
+                'agents': simplified_agents
+            }, status=200)
+            
+        except Exception as e:
+            return Response({
+                "error": f"Failed to fetch agents from Bolna: {str(e)}"
+            }, status=500)

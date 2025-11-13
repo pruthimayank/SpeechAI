@@ -240,3 +240,6 @@ admin-panel/next-env.d.ts
 *.txt
 
 create_test_data.py
+
+# Retell Python SDK
+retell-python-sdk/

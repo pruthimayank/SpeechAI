@@ -6,12 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Phone, PhoneCall, Clock, DollarSign, Loader2, AlertCircle, RefreshCw, TrendingUp, Users } from "lucide-react";
 import { useClientAuth } from "@/hooks/useClientAuth";
-import { useRetellAgents } from "@/hooks/useRetellAgents";
+import { useBolnaAgents } from "@/hooks/useBolnaAgents";
 import Link from "next/link";
 
 export default function PhoneDashboardPage() {
   const { user: authUser, loading: authLoading } = useClientAuth(true);
-  const { agents, stats, loading, error, refresh } = useRetellAgents();
+  const { agents, stats, loading, error, refresh } = useBolnaAgents();
 
   const formatDuration = (seconds: number) => {
     if (isNaN(seconds) || seconds === null) return "0:00";
@@ -32,7 +32,7 @@ export default function PhoneDashboardPage() {
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
           <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
-          <p className="text-muted-foreground">Loading your Retell agents...</p>
+          <p className="text-muted-foreground">Loading your Bolna agents...</p>
         </div>
       </div>
     );
@@ -46,7 +46,7 @@ export default function PhoneDashboardPage() {
           <div>
             <h1 className="text-3xl font-bold">Phone Services Dashboard</h1>
             <p className="text-muted-foreground mt-1">
-              Manage your Retell AI phone agents and view analytics
+              Manage your Bolna AI voice agents and view analytics
             </p>
           </div>
           <div className="flex gap-2">
@@ -89,18 +89,18 @@ export default function PhoneDashboardPage() {
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Calls Today</CardTitle>
-                <PhoneCall className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stats.calls_today}</div>
-                <p className="text-xs text-muted-foreground">
-                  {stats.calls_this_month} this month
-                </p>
-              </CardContent>
-            </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Executions Today</CardTitle>
+              <PhoneCall className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+                <div className="text-2xl font-bold">{stats.executions_today}</div>
+              <p className="text-xs text-muted-foreground">
+                  {stats.executions_this_month} this month
+              </p>
+            </CardContent>
+          </Card>
 
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -134,14 +134,14 @@ export default function PhoneDashboardPage() {
                 <Phone className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                 <h3 className="text-lg font-semibold mb-2">No Agents Found</h3>
                 <p className="text-muted-foreground mb-4 max-w-md mx-auto">
-                  No Retell AI agents found in your account. Create agents on the{' '}
+                  No Bolna AI agents found in your account. Create agents on the{' '}
                   <a 
-                    href="https://beta.retellai.com" 
+                    href="https://platform.bolna.ai" 
                     target="_blank" 
                     rel="noopener noreferrer"
                     className="text-primary hover:underline"
                   >
-                    Retell Dashboard
+                    Bolna Dashboard
                   </a>
                   {' '}to get started.
                 </p>
@@ -149,77 +149,65 @@ export default function PhoneDashboardPage() {
             </Card>
           ) : (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {agents.map((agent) => (
+            {agents.map((agent) => (
                 <Card key={agent.id} className="hover:shadow-md transition-shadow">
                   <CardHeader>
                     <div className="flex items-start justify-between">
                       <div className="flex items-center gap-3">
                         <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-2xl">
-                          {agent.type === 'receptionist' && '🏢'}
-                          {agent.type === 'appointment-setter' && '📅'}
-                          {agent.type === 'lead-qualifier' && '🎯'}
-                          {agent.type === 'customer-service' && '💬'}
-                          {agent.type === 'custom' && '⚡'}
+                          {agent.agent_type === 'sales' && '💼'}
+                          {agent.agent_type === 'support' && '💬'}
+                          {agent.agent_type === 'other' && '⚡'}
+                          {!['sales', 'support', 'other'].includes(agent.agent_type) && '🤖'}
                         </div>
                         <div>
-                          <CardTitle className="text-lg">{agent.name}</CardTitle>
+                          <CardTitle className="text-lg">{agent.agent_name}</CardTitle>
                           <CardDescription className="capitalize">
-                            {agent.type.replace('-', ' ')}
+                            {agent.agent_type.replace('-', ' ')}
                           </CardDescription>
                         </div>
                       </div>
-                      <Badge variant={agent.status === 'active' ? 'default' : 'secondary'}>
-                        {agent.status}
+                      <Badge variant={agent.agent_status === 'processed' ? 'default' : 'secondary'}>
+                        {agent.agent_status}
                       </Badge>
                     </div>
                   </CardHeader>
 
                   <CardContent>
                     <div className="space-y-4">
-                      {/* Phone Number */}
-                      {agent.phone_number && (
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm text-muted-foreground">Phone</span>
-                          <span className="text-sm font-medium flex items-center gap-1">
-                            <Phone className="h-3 w-3" />
-                            {agent.phone_number}
-                          </span>
-                        </div>
-                      )}
-
                       {/* Call Stats */}
                       <div className="pt-3 border-t">
                         <div className="grid grid-cols-2 gap-4 text-center">
                           <div>
-                            <p className="text-xs text-muted-foreground">Calls Today</p>
-                            <p className="text-lg font-semibold">{agent.stats.calls_today}</p>
+                            <p className="text-xs text-muted-foreground">Executions Today</p>
+                            <p className="text-lg font-semibold">{agent.stats?.executions_today || 0}</p>
                           </div>
                           <div>
-                            <p className="text-xs text-muted-foreground">Total Calls</p>
-                            <p className="text-lg font-semibold">{agent.stats.total_calls}</p>
+                            <p className="text-xs text-muted-foreground">Total Executions</p>
+                            <p className="text-lg font-semibold">{agent.stats?.total_executions || 0}</p>
                           </div>
                           <div>
                             <p className="text-xs text-muted-foreground">Avg Duration</p>
-                            <p className="text-sm font-medium">{formatDuration(agent.stats.avg_duration)}</p>
+                            <p className="text-sm font-medium">{formatDuration(agent.stats?.avg_duration || 0)}</p>
                           </div>
                           <div>
                             <p className="text-xs text-muted-foreground">Success Rate</p>
-                            <p className="text-sm font-medium">{agent.stats.success_rate}%</p>
+                            <p className="text-sm font-medium">{agent.stats?.success_rate || 0}%</p>
                           </div>
-                        </div>
-                      </div>
+          </div>
+        </div>
 
                       {/* View Details Button */}
                       <Button asChild variant="outline" size="sm" className="w-full">
                         <Link href={`/phone/agents/${agent.id}`}>
                           View Details & Analytics
                         </Link>
-                      </Button>
-                    </div>
+            </Button>
+          </div>
                   </CardContent>
                 </Card>
-              ))}
-            </div>
+            ))}
+          </div>
           )}
         </div>
 
@@ -234,33 +222,33 @@ export default function PhoneDashboardPage() {
                 <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm font-bold">
                   1
                 </div>
-                <div>
-                  <p className="font-medium">Go to Retell Dashboard</p>
-                  <p className="text-sm text-muted-foreground">
+              <div>
+                  <p className="font-medium">Go to Bolna Dashboard</p>
+                <p className="text-sm text-muted-foreground">
                     Visit{' '}
                     <a 
-                      href="https://beta.retellai.com" 
+                      href="https://platform.bolna.ai" 
                       target="_blank" 
                       rel="noopener noreferrer"
                       className="text-primary hover:underline"
                     >
-                      beta.retellai.com
+                      platform.bolna.ai
                     </a>
-                    {' '}to create your AI phone agents
-                  </p>
-                </div>
+                    {' '}to create your AI voice agents
+                </p>
+              </div>
               </div>
 
               <div className="flex items-start gap-3">
                 <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm font-bold">
                   2
                 </div>
-                <div>
+              <div>
                   <p className="font-medium">Configure Your API Key</p>
-                  <p className="text-sm text-muted-foreground">
-                    Add your Retell API key to your SpeechAI account settings
-                  </p>
-                </div>
+                <p className="text-sm text-muted-foreground">
+                    Add your Bolna API key to your SpeechAI account settings
+                </p>
+              </div>
               </div>
 
               <div className="flex items-start gap-3">

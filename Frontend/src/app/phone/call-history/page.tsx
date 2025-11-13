@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Search, Filter, Download, ArrowLeft, Loader2, AlertCircle, Phone, Clock } from "lucide-react";
 import { useClientAuth } from "@/hooks/useClientAuth";
-import { getAllRetellCalls, type RetellCall } from "@/lib/retellApi";
+import { getAllBolnaExecutions, type BolnaExecution } from "@/lib/bolnaApi";
 import { Toast, useToast } from "@/components/ui/toast";
 
 export default function CallHistoryPage() {
@@ -18,12 +18,11 @@ export default function CallHistoryPage() {
   const { user: authUser, loading: authLoading } = useClientAuth(true);
   const { show: showToast, message: toastMessage, showToast: displayToast, hideToast } = useToast();
   
-  const [calls, setCalls] = useState<RetellCall[]>([]);
+  const [executions, setExecutions] = useState<BolnaExecution[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
-  const [filterDirection, setFilterDirection] = useState("all");
   const [filterAgent, setFilterAgent] = useState("all");
 
   // Fetch all agents for the filter dropdown
@@ -38,21 +37,21 @@ export default function CallHistoryPage() {
         setError("");
         
         // TODO: Replace with actual API calls
-        // const [callsData, agentsData] = await Promise.all([
-        //   getAllRetellCalls({ limit: 100 }),
-        //   getRetellAgents(),
+        // const [executionsData, agentsData] = await Promise.all([
+        //   getAllBolnaExecutions({ limit: 100 }),
+        //   getBolnaAgents(),
         // ]);
-        // setCalls(callsData.calls);
-        // setAgents(agentsData.agents.map(a => ({ id: a.retell_agent_id, name: a.name })));
+        // setExecutions(executionsData.executions);
+        // setAgents(agentsData.agents.map(a => ({ id: a.id, name: a.agent_name })));
         
         // Dummy data for now
         await new Promise(resolve => setTimeout(resolve, 500));
-        setCalls([]);
+        setExecutions([]);
         setAgents([
-          { id: "agent_123abc456def", name: "Customer Support Bot" },
-          { id: "agent_789ghi012jkl", name: "Sales Qualifier" },
-          { id: "agent_345mno678pqr", name: "Appointment Scheduler" },
-          { id: "agent_901stu234vwx", name: "Reception Assistant" },
+          { id: "agent_123abc456def", name: "Sales Bot" },
+          { id: "agent_789ghi012jkl", name: "Support Agent" },
+          { id: "agent_345mno678pqr", name: "Customer Service" },
+          { id: "agent_901stu234vwx", name: "Lead Qualifier" },
         ]);
       } catch (err: any) {
         console.error("Error fetching data:", err);
@@ -65,16 +64,15 @@ export default function CallHistoryPage() {
     fetchData();
   }, [authLoading]);
 
-  // Filter calls
-  const filteredCalls = calls.filter(call => {
-    const phoneNumber = call.direction === 'inbound' ? call.from_number : call.to_number;
+  // Filter executions
+  const filteredExecutions = executions.filter(execution => {
+    const phoneNumber = execution.from_number || execution.to_number;
     const matchesSearch = (phoneNumber && phoneNumber.includes(searchQuery)) || 
-                         (call.agent_name && call.agent_name.toLowerCase().includes(searchQuery.toLowerCase()));
-    const matchesStatus = filterStatus === "all" || call.status === filterStatus;
-    const matchesDirection = filterDirection === "all" || call.direction === filterDirection;
-    const matchesAgent = filterAgent === "all" || call.agent_id === filterAgent;
+                         (execution.execution_id && execution.execution_id.toLowerCase().includes(searchQuery.toLowerCase()));
+    const matchesStatus = filterStatus === "all" || execution.status === filterStatus;
+    const matchesAgent = filterAgent === "all" || execution.agent_id === filterAgent;
     
-    return matchesSearch && matchesStatus && matchesDirection && matchesAgent;
+    return matchesSearch && matchesStatus && matchesAgent;
   });
 
   const formatDuration = (ms?: number) => {
@@ -136,9 +134,9 @@ export default function CallHistoryPage() {
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div className="flex-1">
-            <h1 className="text-3xl font-bold">Retell Call History</h1>
+            <h1 className="text-3xl font-bold">Bolna Execution History</h1>
             <p className="text-muted-foreground mt-1">
-              View and manage all your phone calls across all agents
+              View and manage all your agent executions
             </p>
           </div>
           <Button variant="outline" onClick={handleExport} className="gap-2">
@@ -198,43 +196,27 @@ export default function CallHistoryPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Statuses</SelectItem>
-                  <SelectItem value="ended">Ended</SelectItem>
-                  <SelectItem value="ongoing">Ongoing</SelectItem>
-                  <SelectItem value="registered">Registered</SelectItem>
-                  <SelectItem value="error">Error</SelectItem>
-                </SelectContent>
-              </Select>
-
-              {/* Direction Filter */}
-              <Select value={filterDirection} onValueChange={setFilterDirection}>
-                <SelectTrigger>
-                  <div className="flex items-center gap-2">
-                    <Filter className="h-4 w-4" />
-                    <SelectValue placeholder="Filter by direction" />
-                  </div>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Directions</SelectItem>
-                  <SelectItem value="inbound">Inbound</SelectItem>
-                  <SelectItem value="outbound">Outbound</SelectItem>
+                  <SelectItem value="in_progress">In Progress</SelectItem>
+                  <SelectItem value="completed">Completed</SelectItem>
+                  <SelectItem value="failed">Failed</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </CardContent>
         </Card>
 
-        {/* Call List */}
+        {/* Execution List */}
         <div>
           <p className="text-sm text-muted-foreground mb-4">
-            Showing {filteredCalls.length} of {calls.length} calls
+            Showing {filteredExecutions.length} of {executions.length} executions
           </p>
           
-          {calls.length === 0 && !error ? (
+          {executions.length === 0 && !error ? (
             <Card className="p-12 text-center">
               <Phone className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-              <p className="text-lg font-semibold mb-2">No Calls Yet</p>
+              <p className="text-lg font-semibold mb-2">No Executions Yet</p>
               <p className="text-muted-foreground mb-4">
-                Call history from your Retell agents will appear here
+                Execution history from your Bolna agents will appear here
               </p>
               <Button onClick={() => router.push("/phone/dashboard")}>
                 Go to Dashboard
@@ -242,53 +224,47 @@ export default function CallHistoryPage() {
             </Card>
           ) : (
             <div className="space-y-3">
-              {filteredCalls.length > 0 ? (
-                filteredCalls.map((call) => (
-                  <Card key={call.call_id} className="hover:shadow-md transition-shadow">
+              {filteredExecutions.length > 0 ? (
+                filteredExecutions.map((execution) => (
+                  <Card key={execution.execution_id} className="hover:shadow-md transition-shadow">
                     <CardContent className="pt-6">
                       <div className="flex items-start justify-between">
                         <div className="flex-1">
                           <div className="flex items-center gap-2 mb-2">
-                            <Badge className={getStatusColor(call.status)}>
-                              {call.status}
-                            </Badge>
-                            <Badge variant="outline">
-                              {call.direction}
+                            <Badge className={getStatusColor(execution.status)}>
+                              {execution.status}
                             </Badge>
                           </div>
                           <div className="space-y-1">
                             <p className="text-sm font-medium">
-                              {call.agent_name || 'Unknown Agent'}
+                              Execution ID: {execution.execution_id}
                             </p>
-                            <p className="text-lg font-semibold">
-                              {call.direction === 'inbound' ? call.from_number : call.to_number}
-                            </p>
+                            {(execution.from_number || execution.to_number) && (
+                              <p className="text-lg font-semibold">
+                                {execution.from_number || execution.to_number}
+                              </p>
+                            )}
                             <div className="flex items-center gap-4 text-sm text-muted-foreground">
                               <span className="flex items-center gap-1">
                                 <Clock className="h-3 w-3" />
-                                {formatTimestamp(call.start_timestamp)}
+                                {formatTimestamp(execution.created_at)}
                               </span>
-                              {call.duration_ms && (
+                              {execution.duration && (
                                 <span className="flex items-center gap-1">
                                   <Clock className="h-3 w-3" />
-                                  Duration: {formatDuration(call.duration_ms)}
+                                  Duration: {formatDuration(execution.duration * 1000)}
                                 </span>
                               )}
                             </div>
                           </div>
                         </div>
                         <div className="text-right">
-                          {call.cost && (
-                            <p className="text-lg font-semibold">
-                              ${call.cost.toFixed(4)}
-                            </p>
-                          )}
-                          {call.recording_url && (
+                          {execution.recording_url && (
                             <Button 
                               variant="outline" 
                               size="sm" 
                               className="mt-2"
-                              onClick={() => window.open(call.recording_url, '_blank')}
+                              onClick={() => window.open(execution.recording_url, '_blank')}
                             >
                               Play Recording
                             </Button>
@@ -300,14 +276,13 @@ export default function CallHistoryPage() {
                 ))
               ) : (
                 <Card className="p-12 text-center">
-                  <p className="text-muted-foreground">No calls found matching your filters</p>
+                  <p className="text-muted-foreground">No executions found matching your filters</p>
                   <Button 
                     variant="outline" 
                     className="mt-4"
                     onClick={() => {
                       setSearchQuery("");
                       setFilterStatus("all");
-                      setFilterDirection("all");
                       setFilterAgent("all");
                     }}
                   >
