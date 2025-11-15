@@ -204,19 +204,31 @@ export default function AgentAssignmentsPage() {
 
   return (
     <AdminLayout admin={admin}>
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold">Agent Assignments</h1>
-            <p className="text-muted-foreground mt-1">
-              Assign Bolna AI agents to clients
-            </p>
+      <div className="space-y-8">
+        {/* Header with Gradient */}
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 via-purple-600 to-pink-600 p-8 text-white shadow-2xl">
+          <div className="absolute inset-0 bg-black/10"></div>
+          <div className="relative z-10 flex items-center justify-between">
+            <div>
+              <div className="flex items-center gap-3 mb-2">
+                <div className="p-3 bg-white/20 backdrop-blur-sm rounded-xl">
+                  <LinkIcon className="h-6 w-6" />
+                </div>
+                <h1 className="text-4xl font-bold">Agent Assignments</h1>
+              </div>
+              <p className="text-white/90 text-lg">
+                Connect Bolna AI agents with your clients for powerful voice experiences
+              </p>
+            </div>
+            <Button 
+              onClick={openAssignModal} 
+              size="lg"
+              className="gap-2 bg-white text-purple-600 hover:bg-white/90 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:scale-105"
+            >
+              <Plus className="h-5 w-5" />
+              Assign New Agent
+            </Button>
           </div>
-          <Button onClick={openAssignModal} className="gap-2">
-            <Plus className="h-4 w-4" />
-            Assign Agent
-          </Button>
         </div>
 
         {/* Error Alert */}
